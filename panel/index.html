@@ -435,7 +435,12 @@ function duelSub(d) {
     const plan = th.from && th.to ? ` · ${day(th.from)} – ${day(th.to)} arası` : "";
     const btn = (id, title, hint) => `<button class="themebtn${th.active === id ? " on" : ""}" data-theme="${id}">
       <b>${title}</b><span>${th.active === id ? "Şu an açık" : hint}</span></button>`;
-    body = `<div class="card"><h2>Oyun teması <span>Şu an: ${TH[th.active] || "Normal"}${plan}</span></h2>
+    const nowMs = Date.now();
+    const state = !th.from ? `Şu an: ${TH[th.active] || "Normal"}`
+      : nowMs < th.from ? `Planlandı: ${TH[th.active]}${plan} · şu an Normal`
+      : nowMs > th.to ? `Plan bitti (${TH[th.active]}${plan}) · şu an Normal`
+      : `Şu an: ${TH[th.active]}${plan}`;
+    body = `<div class="card"><h2>Oyun teması <span>${state}</span></h2>
       <p class="hint">Seçilen tema, Düello 1.5.0 ve sonrası açık olan uygulamalara birkaç saniye içinde gelir; güncelleme gerekmez.</p>
       ${btn("newyear", "🎄 Yılbaşı temasını aç", "Önerilen: 1 Aralık – 7 Ocak")}
       ${btn("valentine", "💘 Sevgililer Günü temasını aç", "Önerilen: 7 – 15 Şubat")}
