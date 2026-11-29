@@ -73,6 +73,13 @@
   .sub button { flex: none; border: 0; border-radius: 12px; padding: 8px 12px; background: var(--card); color: var(--muted); font: inherit; font-weight: 700; font-size: 13px; }
   .sub button.on { background: var(--text); color: var(--bg); }
   .sub button b { margin-left: 5px; color: inherit; opacity: .7; }
+  .themebtn { display: block; width: 100%; text-align: left; border: 1px solid var(--line, #ffffff22); background: transparent; color: inherit;
+    border-radius: 14px; padding: 12px 14px; margin: 8px 0; font: inherit; cursor: pointer; }
+  .themebtn b { display: block; font-size: 15px; } .themebtn span { font-size: 12.5px; color: var(--muted); }
+  .themebtn.on { border: 2px solid #5ecc78; } .themebtn.small { margin-top: 10px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 4px 0 6px; }
+  details.plan { margin-top: 10px; } details.plan label { display: block; margin: 8px 0; font-size: 13.5px; }
+  details.plan input, details.plan select { margin-left: 8px; font: inherit; padding: 4px 6px; border-radius: 8px; }
   .tag { font-size: 11.5px; font-weight: 700; border-radius: 8px; padding: 3px 7px; white-space: nowrap; }
   .av { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; color: #120b26; flex: none; }
   .list .main { flex: 1; min-width: 0; }
@@ -158,7 +165,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebas
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification,
   sendPasswordResetEmail, signOut, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import { getFirestore, collection, collectionGroup, query, where, orderBy, limit, getDocs, getDoc, doc, getCountFromServer, Timestamp,
-  onSnapshot, getAggregateFromServer, sum }
+  onSnapshot, getAggregateFromServer, sum, setDoc, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const app = initializeApp({
@@ -280,12 +287,14 @@ async function loadDuel() {
     safe(getDocs(query(collection(db, "duel_users"), where("dailyWord", "==", today), limit(30)))),
   ]);
   const act = activeDocs?.docs || [];
+  const themeDoc = await safe(getDoc(doc(db, "duel_config", "theme")));
   return { ...p, active, waiting, todayGames, reports: reports?.docs || [], buys: buys?.docs || [], buysToday, league: league?.docs || [],
     shares: shares?.docs || [], sharesToday, invited,
     live: act.filter((g) => !(g.get("turnSec") > 0)), timed: act.filter((g) => g.get("turnSec") > 0),
     timedOpen: (openDocs?.docs || []).filter((g) => g.get("kind") === "timed"),
     dates: [...(dates1?.docs || []), ...(dates2?.docs || []), ...(dates3?.docs || [])].sort((a, b) => (a.get("startAt") || 0) - (b.get("startAt") || 0)),
-    botTop: botTop?.docs || [], botSum: botSum || { n: 0, w: 0 }, dailyToday, dailyList: dailyList?.docs || [] };
+    botTop: botTop?.docs || [], botSum: botSum || { n: 0, w: 0 }, dailyToday, dailyList: dailyList?.docs || [],
+    theme: themeDoc?.exists() ? themeDoc.data() : { active: "none" } };
 }
 
 // live presence: who is in the app right now and what they are doing (kept up to date as it changes)
@@ -391,6 +400,7 @@ function duelSub(d) {
   const subs = [
     ["live", "🟢 Canlı", liveUsers.length], ["duel", "⚔️ Gerçek düello", d.live.length], ["timed", "⏱ Süreli", d.timed.length + d.timedOpen.length],
     ["date", "📆 Randevu", d.dates.length], ["bot", "🤖 Bilgisayar", mode("bot")], ["daily", "📅 Günün kelimesi", d.dailyToday],
+    ["theme", "🎨 Tema", 0],
   ];
   let body = "";
   if (dtab === "live") {
@@ -418,11 +428,48 @@ function duelSub(d) {
     body = `<div class="grid">${tile(mode("bot"), "Şu an bilgisayara karşı")}${tile(d.botSum.n, "Toplam bilgisayar maçı", "%" + rate + " oyuncu kazandı")}</div>
       <div class="card"><h2>En çok bilgisayarla oynayanlar</h2>${userList(d.botTop.filter((u) => (u.get("botPlayed") || 0) > 0),
         (u) => `${fmt(u.get("botWon") || 0)} galibiyet · en iyi seri ${fmt(u.get("botBestStreak") || 0)}`, (u) => fmt(u.get("botPlayed")) + " maç", "Henüz bilgisayar maçı yok.")}</div>`;
+  } else if (dtab === "theme") {
+    const TH = { none: "Normal", newyear: "🎄 Yılbaşı", valentine: "💘 Sevgililer Günü" };
+    const th = d.theme || { active: "none" };
+    const day = (ms) => ms ? new Date(ms).toLocaleDateString("tr-TR", { day: "numeric", month: "long" }) : "";
+    const plan = th.from && th.to ? ` · ${day(th.from)} – ${day(th.to)} arası` : "";
+    const btn = (id, title, hint) => `<button class="themebtn${th.active === id ? " on" : ""}" data-theme="${id}">
+      <b>${title}</b><span>${th.active === id ? "Şu an açık" : hint}</span></button>`;
+    body = `<div class="card"><h2>Oyun teması <span>Şu an: ${TH[th.active] || "Normal"}${plan}</span></h2>
+      <p class="hint">Seçilen tema, Düello 1.5.0 ve sonrası açık olan uygulamalara birkaç saniye içinde gelir; güncelleme gerekmez.</p>
+      ${btn("newyear", "🎄 Yılbaşı temasını aç", "Önerilen: 1 Aralık – 7 Ocak")}
+      ${btn("valentine", "💘 Sevgililer Günü temasını aç", "Önerilen: 7 – 15 Şubat")}
+      ${btn("none", "↺ Normal temaya dön", "Temayı kapatır")}
+      <details class="plan"><summary>Tarihe göre otomatik aç/kapat (isteğe bağlı)</summary>
+        <label>Tema <select id="thKind"><option value="newyear">🎄 Yılbaşı</option><option value="valentine">💘 Sevgililer Günü</option></select></label>
+        <label>Başlangıç <input type="date" id="thFrom"></label>
+        <label>Bitiş <input type="date" id="thTo"></label>
+        <button class="themebtn small" data-theme="plan"><b>Planı kaydet</b><span>Bu tarihler arasında açık olur, sonra kendiliğinden Normal'e döner</span></button>
+      </details>
+      <div id="thMsg" class="hint"></div></div>`;
   } else if (dtab === "daily") {
     body = `<div class="grid">${tile(d.dailyToday, "Bugün günün kelimesini çözen")}${tile(mode("daily"), "Şu an günün kelimesinde")}</div>
       <div class="card"><h2>Bugün çözenler</h2>${userList(d.dailyList, (u) => "seri " + fmt(u.get("streak") || 0) + " gün", (u) => fmt(u.get("gold")) + " altın", "Bugün henüz çözen yok.")}</div>`;
   }
   return `<div class="sub">${subs.map(([id, l, n]) => `<button class="${id === dtab ? "on" : ""}" data-d="${id}">${l}<b>${fmt(n)}</b></button>`).join("")}</div>` + body;
+}
+
+// seasonal theme for the Düello app: one document the app listens to
+async function setTheme(kind) {
+  const msg = $("thMsg");
+  let data;
+  if (kind === "plan") {
+    const from = $("thFrom").value, to = $("thTo").value, k = $("thKind").value;
+    if (!from || !to || to < from) { msg.textContent = "Başlangıç ve bitiş tarihini doğru gir."; return; }
+    // Istanbul days: from 00:00 of the first day to 23:59 of the last
+    data = { active: k, from: Date.parse(from + "T00:00:00+03:00"), to: Date.parse(to + "T23:59:59+03:00") };
+  } else data = { active: kind, from: null, to: null };
+  msg.textContent = "Kaydediliyor…";
+  try {
+    await setDoc(doc(db, "duel_config", "theme"), { ...data, updatedAt: serverTimestamp(), by: auth.currentUser?.email || "" });
+    if (cache.duel) cache.duel.theme = data;
+    show();
+  } catch (e) { msg.textContent = "Kaydedilemedi: " + (e.code || e.message); }
 }
 
 function renderDuel(d) {
@@ -520,6 +567,7 @@ function show() {
   html += `<div class="stamp">U1 Games · yalnızca okuma · <a href="#" id="out2" style="color:var(--faint)">çıkış</a></div>`;
   $("view").innerHTML = html;
   $("view").querySelectorAll(".sub button").forEach((b) => b.onclick = () => { dtab = b.dataset.d; localStorage.setItem("dtab", dtab); show(); });
+  $("view").querySelectorAll("[data-theme]").forEach((b) => b.onclick = () => setTheme(b.dataset.theme));
   $("out2").onclick = (e) => { e.preventDefault(); signOut(auth); };
 }
 
