@@ -23,8 +23,36 @@
   html, body { margin: 0; background: var(--bg); color: var(--text); }
   body {
     font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
-    min-height: 100vh; padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    min-height: 100vh;
   }
+  #app:not(.hidden) { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+  aside#side { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: #170f31; border-right: 1px solid var(--line);
+    padding: calc(env(safe-area-inset-top) + 14px) 10px 20px; }
+  aside#side .brand { font-weight: 800; font-size: 17px; padding: 2px 10px 14px; }
+  aside#side .grp { color: var(--faint); font-size: 11px; font-weight: 700; letter-spacing: .7px; padding: 14px 10px 6px; }
+  aside#side button { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; color: var(--muted);
+    font: inherit; font-size: 14px; font-weight: 600; padding: 8px 10px; border-radius: 10px; text-align: left; cursor: pointer; }
+  aside#side button:hover { background: rgba(255,255,255,.05); color: var(--text); }
+  aside#side button.on { background: var(--card); color: var(--text); }
+  aside#side button .ic { width: 20px; text-align: center; }
+  aside#side button .n { margin-left: auto; font-size: 11.5px; font-weight: 800; border-radius: 8px; padding: 1px 7px; background: rgba(255,255,255,.08); }
+  aside#side button .n.hot { background: #f25c7a; color: #fff; }
+  #menu { display: none; }
+  @media (max-width: 820px) {
+    #app:not(.hidden) { grid-template-columns: minmax(0, 1fr); }
+    aside#side { position: fixed; left: 0; top: 0; bottom: 0; width: 260px; z-index: 20; transform: translateX(-100%); transition: transform .2s; }
+    aside#side.open { transform: none; box-shadow: 0 0 0 100vmax rgba(0,0,0,.5); }
+    #menu { display: inline-grid; place-items: center; }
+  }
+  .ticket { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+  .ticket .top { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
+  .ticket .meta { color: var(--faint); font-size: 12px; margin: 3px 0 8px; }
+  .ticket .msg { font-size: 14px; margin: 6px 0; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.05); white-space: pre-wrap; }
+  .ticket .msg.admin { background: rgba(94,204,120,.12); }
+  .ticket textarea { width: 100%; min-height: 64px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; padding: 8px; margin-top: 6px; }
+  .ticket .acts { display: flex; gap: 8px; margin-top: 8px; }
+  .ticket .acts button { border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-weight: 700; border-radius: 10px; padding: 6px 12px; cursor: pointer; }
+  .ticket .acts button.primary { background: #5ecc78; color: #0b3d1a; border-color: #5ecc78; }
   header {
     position: sticky; top: 0; z-index: 5; background: rgba(18,11,38,.92); backdrop-filter: blur(12px);
     padding: calc(env(safe-area-inset-top) + 10px) 18px 10px; display: flex; align-items: center; gap: 10px;
@@ -35,7 +63,7 @@
   .iconbtn { background: var(--card); border: 0; color: var(--text); width: 40px; height: 40px; border-radius: 12px; font-size: 18px; }
   .iconbtn.spin { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  main { padding: 14px 14px 0; max-width: 720px; margin: 0 auto; }
+  main { padding: 14px 14px 30px; max-width: 860px; margin: 0 auto; width: 100%; }
   nav.tabs {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; background: rgba(27,18,56,.96);
     backdrop-filter: blur(12px); border-top: 1px solid var(--line); padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
@@ -152,12 +180,15 @@
 </section>
 
 <div id="app" class="hidden">
-  <header>
-    <h1 id="title">Genel bakış<small id="sub">Tüm uygulamalar</small></h1>
-    <button class="iconbtn" id="refresh" aria-label="Yenile">↻</button>
-  </header>
-  <main id="view"></main>
-  <nav class="tabs" id="tabs"></nav>
+  <aside id="side"></aside>
+  <div>
+    <header>
+      <button class="iconbtn" id="menu" aria-label="Menü">☰</button>
+      <h1 id="title">Genel bakış<small id="sub">Tüm uygulamalar</small></h1>
+      <button class="iconbtn" id="refresh" aria-label="Yenile">↻</button>
+    </header>
+    <main id="view"></main>
+  </div>
 </div>
 
 <script type="module">
@@ -165,7 +196,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebas
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification,
   sendPasswordResetEmail, signOut, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import { getFirestore, collection, collectionGroup, query, where, orderBy, limit, getDocs, getDoc, doc, getCountFromServer, Timestamp,
-  onSnapshot, getAggregateFromServer, sum, setDoc, serverTimestamp }
+  onSnapshot, getAggregateFromServer, sum, setDoc, serverTimestamp, updateDoc, arrayUnion }
   from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const app = initializeApp({
@@ -252,7 +283,8 @@ async function playerStats(col) {
     safe(getDocs(query(c, where("createdAt", ">=", ts(dayStart(t - 13 * 86400000))), orderBy("createdAt", "desc"), limit(1000)))),
   ]);
   const docs = recent ? recent.docs : [];
-  return { total, online, dau, today, week, chart: perDay(docs, "createdAt"), newest: docs.slice(0, 12) };
+  return { total, online, dau, today, week, chart: perDay(docs, "createdAt"), newest: docs.slice(0, 12),
+    newest7: docs.filter((x) => (msOf(x.get("createdAt")) || 0) > now() - 7 * 864e5) };
 }
 
 async function loadDuel() {
@@ -288,13 +320,18 @@ async function loadDuel() {
   ]);
   const act = activeDocs?.docs || [];
   const themeDoc = await safe(getDoc(doc(db, "duel_config", "theme")));
+  const [tickets, errs] = await Promise.all([
+    safe(getDocs(query(collection(db, "duel_tickets"), orderBy("updatedAt", "desc"), limit(150)))),
+    safe(getDocs(query(collection(db, "duel_errors"), orderBy("at", "desc"), limit(300)))),
+  ]);
   return { ...p, active, waiting, todayGames, reports: reports?.docs || [], buys: buys?.docs || [], buysToday, league: league?.docs || [],
     shares: shares?.docs || [], sharesToday, invited,
     live: act.filter((g) => !(g.get("turnSec") > 0)), timed: act.filter((g) => g.get("turnSec") > 0),
     timedOpen: (openDocs?.docs || []).filter((g) => g.get("kind") === "timed"),
     dates: [...(dates1?.docs || []), ...(dates2?.docs || []), ...(dates3?.docs || [])].sort((a, b) => (a.get("startAt") || 0) - (b.get("startAt") || 0)),
     botTop: botTop?.docs || [], botSum: botSum || { n: 0, w: 0 }, dailyToday, dailyList: dailyList?.docs || [],
-    theme: themeDoc?.exists() ? themeDoc.data() : { active: "none" } };
+    theme: themeDoc?.exists() ? themeDoc.data() : { active: "none" },
+    tickets: tickets?.docs || [], errs: errs?.docs || [] };
 }
 
 // live presence: who is in the app right now and what they are doing (kept up to date as it changes)
@@ -310,7 +347,7 @@ function watchLive() {
   const since = ts(now() - 2 * 60000);
   liveStop = onSnapshot(query(collection(db, "duel_users"), where("lastSeen", ">=", since)), (snap) => {
     liveUsers = snap.docs.filter((d) => now() - (msOf(d.get("lastSeen")) || 0) < 2 * 60000);
-    if (tab === "duel" || tab === "home") show();
+    if (["live", "home"].includes(page)) show(); else drawSide();
   }, () => errors.add("canlı liste"));
 }
 // the window above is fixed when the listener starts, so restart it every two minutes
@@ -394,14 +431,15 @@ function userList(docs, sub, right, empty) {
     <div class="main"><div class="t">${esc(u.get("nick") || "(adsız)")}</div><div class="s">${sub(u)}</div></div>
     <div class="r">${right(u)}</div></li>`).join("")}</ul>`;
 }
-function duelSub(d) {
+function duelSub(d, keys) {
   const t = now();
   const mode = (k) => liveUsers.filter((u) => (u.get("doing") || "home") === k).length;
   const subs = [
     ["live", "🟢 Canlı", liveUsers.length], ["duel", "⚔️ Gerçek düello", d.live.length], ["timed", "⏱ Süreli", d.timed.length + d.timedOpen.length],
     ["date", "📆 Randevu", d.dates.length], ["bot", "🤖 Bilgisayar", mode("bot")], ["daily", "📅 Günün kelimesi", d.dailyToday],
     ["theme", "🎨 Tema", 0],
-  ];
+  ].filter(([id]) => !keys || keys.includes(id));
+  if (keys && !keys.includes(dtab)) dtab = keys[0];
   let body = "";
   if (dtab === "live") {
     const order = Object.keys(DOING);
@@ -456,7 +494,8 @@ function duelSub(d) {
     body = `<div class="grid">${tile(d.dailyToday, "Bugün günün kelimesini çözen")}${tile(mode("daily"), "Şu an günün kelimesinde")}</div>
       <div class="card"><h2>Bugün çözenler</h2>${userList(d.dailyList, (u) => "seri " + fmt(u.get("streak") || 0) + " gün", (u) => fmt(u.get("gold")) + " altın", "Bugün henüz çözen yok.")}</div>`;
   }
-  return `<div class="sub">${subs.map(([id, l, n]) => `<button class="${id === dtab ? "on" : ""}" data-d="${id}">${l}<b>${fmt(n)}</b></button>`).join("")}</div>` + body;
+  const bar = subs.length > 1 ? `<div class="sub">${subs.map(([id, l, n]) => `<button class="${id === dtab ? "on" : ""}" data-d="${id}">${l}<b>${fmt(n)}</b></button>`).join("")}</div>` : "";
+  return bar + body;
 }
 
 // seasonal theme for the Düello app: one document the app listens to
@@ -477,32 +516,109 @@ async function setTheme(kind) {
   } catch (e) { msg.textContent = "Kaydedilemedi: " + (e.code || e.message); }
 }
 
-function renderDuel(d) {
-  const a = APPS.duel;
-  const gold = d.buys.reduce((s, x) => s + (x.get("gold") || 0), 0);
-  return hero(a, liveUsers.length || d.online, d.dau) + duelSub(d) + `
-  <div class="grid">
-    ${tile(d.today, "Bugün yeni üye", fmt(d.week) + " son 7 günde")}
-    ${tile(d.total, "Toplam üye")}
-    ${tile(d.active, "Şu an süren düello", fmt(d.waiting) + " rakip bekliyor")}
-    ${tile(d.todayGames, "Bugün başlayan düello", "bilgisayara karşı oyunlar hariç")}
-    ${tile(d.buysToday, "Bugün satın alma", d.buys.length ? "son " + d.buys.length + " alımda " + fmt(gold) + " altın" : "")}
-    ${tile(d.reports.length, "Son şikâyetler")}
-  </div>
-  <div class="card" style="--accent:${a.color}"><h2>Yeni üyeler <span>son 14 gün</span></h2>${chart(d.chart)}</div>
-  <div class="card"><h2>Son satın almalar</h2>${d.buys.length ? `<ul class="list">${d.buys.map((x) => `<li>
-      <div class="av" style="background:var(--gold)">₺</div>
-      <div class="main"><div class="t">${fmt(x.get("gold"))} altın</div><div class="s">${esc(x.get("nick") || "")} · ${esc(x.get("product") || "")}</div></div>
-      <div class="r">${ago(msOf(x.get("at")))}</div></li>`).join("")}</ul>`
-    : `<div class="note">Henüz kayıtlı satın alma yok. Satın almalar Düello'nun bir sonraki güncellemesinden (1.1.1) itibaren burada listelenir; şimdiye kadarki satışlar Play Console'da.</div>`}
-    <a class="btn" href="${a.play}" target="_blank" rel="noopener">Play Console'da aç ↗</a></div>
+const PAGES = [
+  { id: "home", label: "Genel bakış", icon: "📊" },
+  { grp: "DÜELLO" },
+  { id: "live", label: "Canlı", icon: "🟢", n: () => liveUsers.length },
+  { id: "games", label: "Oyunlar", icon: "⚔️", n: (d) => d && (d.live.length + d.timed.length) },
+  { id: "members", label: "Üyeler", icon: "👥", n: (d) => d && d.today },
+  { id: "league", label: "Sıralama", icon: "🏆" },
+  { id: "buys", label: "Satın almalar", icon: "🪙", n: (d) => d && d.buysToday },
+  { id: "support", label: "Destek", icon: "🛟", n: (d) => d && d.tickets.filter((x) => x.get("status") === "open").length, hot: true },
+  { id: "health", label: "Sağlık", icon: "🩺", n: (d) => d && d.errs.filter((x) => now() - (msOf(x.get("at")) || 0) < 864e5).length, hot: true },
+  { id: "theme", label: "Tema", icon: "🎨" },
+  { id: "reports", label: "Şikâyetler", icon: "🚩", n: (d) => d && d.reports.length },
+  { grp: "DİĞER UYGULAMALAR" },
+  { id: "kel", label: "Kelimeloji", icon: "🔤" },
+  { id: "pine", label: "Pine Game", icon: "🌲" },
+];
+
+function pageLive(d) { return hero(APPS.duel, liveUsers.length || d.online, d.dau) + duelSub(d, ["live"]); }
+function pageGames(d) { return duelSub(d, ["duel", "timed", "date", "bot", "daily"]); }
+function pageMembers(d) {
+  return `<div class="grid">${tile(d.today, "Bugün yeni üye", fmt(d.week) + " son 7 günde")}${tile(d.total, "Toplam üye")}</div>
+  <div class="card" style="--accent:${APPS.duel.color}"><h2>Yeni üyeler <span>son 14 gün</span></h2>${chart(d.chart)}</div>
+  <div class="card"><h2>Son katılanlar</h2>${members(d.newest)}</div>
   <div class="card"><h2>Sosyal medya paylaşımları <span>bugün ${fmt(d.sharesToday)} · davetle gelen ${fmt(d.invited)}</span></h2>${d.shares.length ? `<ul class="list">${d.shares.map((x) => `<li>
       <div class="av" style="background:#5aa9ff">↗</div>
       <div class="main"><div class="t">${esc(x.get("nick") || "Oyuncu")}</div><div class="s"><a href="${esc(x.get("url"))}" target="_blank" rel="noopener" style="color:var(--muted)">${esc(String(x.get("url")).replace(/^https?:\/\/(www\.)?/, ""))}</a></div></div>
-      <div class="r">${ago(msOf(x.get("at")))}</div></li>`).join("")}</ul>` : `<div class="empty">Henüz paylaşım yok. Paylaşım görevi Düello 1.2.0 ile gelir.</div>`}</div>
-  <div class="card"><h2>Son katılanlar</h2>${members(d.newest)}</div>
-  <div class="card"><h2>Aylık sıralama <span>${monthId()}</span></h2>${leagueList(d.league, "gold", "altın")}</div>
-  <div class="card"><h2>Şikâyetler</h2>${reportList(d.reports)}</div>`;
+      <div class="r">${ago(msOf(x.get("at")))}</div></li>`).join("")}</ul>` : `<div class="empty">Henüz paylaşım yok.</div>`}</div>`;
+}
+function pageLeague(d) {
+  return `<div class="card"><h2>Aylık sıralama <span>${monthId()} · bu ay gerçek düellolarda kazanılan net altın (cüzdan değil)</span></h2>${leagueList(d.league, "gold", "altın")}</div>`;
+}
+function pageBuys(d) {
+  const gold = d.buys.reduce((s, x) => s + (x.get("gold") || 0), 0);
+  return `<div class="grid">${tile(d.buysToday, "Bugün satın alma")}${tile(gold, "Son alımlarda altın", d.buys.length + " alım")}</div>
+  <div class="card"><h2>Son satın almalar</h2>${d.buys.length ? `<ul class="list">${d.buys.map((x) => `<li>
+      <div class="av" style="background:var(--gold)">₺</div>
+      <div class="main"><div class="t">${fmt(x.get("gold"))} altın</div><div class="s">${esc(x.get("nick") || "")} · ${esc(x.get("product") || "")}</div></div>
+      <div class="r">${ago(msOf(x.get("at")))}</div></li>`).join("")}</ul>` : `<div class="empty">Henüz kayıtlı satın alma yok.</div>`}
+    <a class="btn" href="${APPS.duel.play}" target="_blank" rel="noopener">Play Console'da aç ↗</a></div>`;
+}
+function pageReports(d) { return `<div class="card"><h2>Şikâyetler</h2>${reportList(d.reports)}</div>`; }
+function pageTheme(d) { return duelSub(d, ["theme"]); }
+
+// ---------------------------------------------------------------- support tickets (players write from Profil › Destek)
+let stab = localStorage.getItem("stab") || "open";
+const TOPIC = { login: "Giriş / hesap", gold: "Altın / satın alma", bug: "Oyun hatası", idea: "Öneri", other: "Diğer" };
+function pageSupport(d) {
+  const by = (st) => d.tickets.filter((x) => (x.get("status") || "open") === st);
+  const tabs = [["open", "Açık"], ["answered", "Yanıtlandı"], ["closed", "Kapalı"]];
+  const list = by(stab);
+  return `<div class="sub">${tabs.map(([id, l]) => `<button class="${id === stab ? "on" : ""}" data-s="${id}">${l}<b>${fmt(by(id).length)}</b></button>`).join("")}</div>
+  ${list.length ? list.map((x) => {
+    const msgs = x.get("messages") || [];
+    return `<div class="ticket"><div class="top"><span>#${esc(x.get("no") || x.id.slice(0, 5))} · ${esc(TOPIC[x.get("topic")] || x.get("topic") || "")}</span>
+      <span style="color:var(--faint);font-weight:600;font-size:12px">${ago(msOf(x.get("updatedAt")) || msOf(x.get("createdAt")))}</span></div>
+      <div class="meta">${esc(x.get("nick") || "Oyuncu")} · ${esc(x.get("device") || "")} · sürüm ${esc(x.get("version") || "?")} · cüzdan ${fmt(x.get("gold"))} altın</div>
+      ${msgs.map((m) => `<div class="msg ${m.by === "admin" ? "admin" : ""}">${m.by === "admin" ? "<b>Destek:</b> " : ""}${esc(m.text)}</div>`).join("")}
+      ${stab !== "closed" ? `<textarea id="r_${x.id}" placeholder="Yanıt yaz…"></textarea>
+      <div class="acts"><button class="primary" data-reply="${x.id}">Yanıtla</button><button data-close="${x.id}">Kapat</button></div>`
+        : `<div class="acts"><button data-reopen="${x.id}">Yeniden aç</button></div>`}</div>`;
+  }).join("") : `<div class="empty">${stab === "open" ? "Açık destek talebi yok. Oyuncular Düello 1.5.0'dan itibaren Profil › Destek'ten yazabilecek." : "Bu bölümde talep yok."}</div>`}`;
+}
+async function ticketAct(id, kind) {
+  const ref = doc(db, "duel_tickets", id);
+  try {
+    if (kind === "reply") {
+      const text = ($("r_" + id)?.value || "").trim();
+      if (!text) return;
+      await updateDoc(ref, { messages: arrayUnion({ by: "admin", text, at: Date.now() }), status: "answered", unreadUser: true, updatedAt: serverTimestamp() });
+    } else await updateDoc(ref, { status: kind === "close" ? "closed" : "open", updatedAt: serverTimestamp() });
+    busy = false; await refresh();
+  } catch (e) { alert("Kaydedilemedi: " + (e.code || e.message)); }
+}
+
+// ---------------------------------------------------------------- health: sign-up funnel and errors the app reports
+function pageHealth(d) {
+  const day = 864e5, t0 = now() - 7 * day;
+  const recent = d.newest7 || [];
+  const n = recent.length;
+  const pct = (k) => (n ? Math.round((k * 100) / n) : 0);
+  const named = recent.filter((u) => u.get("acceptedTerms")).length;
+  const daily = recent.filter((u) => u.get("dailyWord")).length;
+  const bot = recent.filter((u) => (u.get("botPlayed") || 0) > 0).length;
+  const real = recent.filter((u) => (u.get("played") || 0) > 0).length;
+  const google = recent.filter((u) => u.get("provider") === "google").length;
+  const known = recent.filter((u) => u.get("provider")).length;
+  const errs = d.errs.filter((x) => (msOf(x.get("at")) || 0) > t0);
+  const groups = {};
+  for (const x of errs) { const k = (x.get("where") || "?") + " · " + String(x.get("msg") || "").slice(0, 90); (groups[k] ||= []).push(x); }
+  const rows = Object.entries(groups).sort((a, b) => b[1].length - a[1].length);
+  return `<div class="card"><h2>Son 7 günde kayıt olanlar <span>${fmt(n)} kişi</span></h2>
+    <ul class="list">
+      <li><div class="main"><div class="t">Profilini tamamladı</div><div class="s">takma ad + kurallar</div></div><div class="r">${fmt(named)} · %${pct(named)}</div></li>
+      <li><div class="main"><div class="t">Günün kelimesini oynadı</div></div><div class="r">${fmt(daily)} · %${pct(daily)}</div></li>
+      <li><div class="main"><div class="t">Bilgisayara karşı oynadı</div></div><div class="r">${fmt(bot)} · %${pct(bot)}</div></li>
+      <li><div class="main"><div class="t">Gerçek bir düello oynadı</div></div><div class="r">${fmt(real)} · %${pct(real)}</div></li>
+      <li><div class="main"><div class="t">Google ile kayıt</div><div class="s">${known ? "sürümü 1.5.0+ olanlardan" : "1.5.0 ile ölçülmeye başlar"}</div></div><div class="r">${known ? fmt(google) + " / " + fmt(known) : "—"}</div></li>
+    </ul></div>
+  <div class="card"><h2>Uygulamadan gelen hatalar <span>son 7 gün · ${fmt(errs.length)}</span></h2>
+    ${rows.length ? `<ul class="list">${rows.map(([k, l]) => `<li><div class="main"><div class="t">${esc(k)}</div>
+      <div class="s">${esc([...new Set(l.map((x) => x.get("version")).filter(Boolean))].join(", "))} · ${esc([...new Set(l.map((x) => x.get("device")).filter(Boolean))].slice(0, 3).join(", "))}</div></div>
+      <div class="r">${fmt(l.length)}×<br>${ago(msOf(l[0].get("at")))}</div></li>`).join("")}</ul>`
+      : `<div class="empty">Kayıtlı hata yok. Düello 1.5.0'dan itibaren giriş hataları ve çökmeler burada toplanır.</div>`}</div>`;
 }
 
 function renderKel(k) {
@@ -552,29 +668,44 @@ let tab = localStorage.getItem("tab") || "home";
 let cache = {};
 let busy = false;
 
-function drawTabs() {
-  $("tabs").innerHTML = TABS.map((t) => `<button class="${t.id === tab ? "on" : ""}" style="--c:${t.color}" data-t="${t.id}">
-    <span class="dot">${t.icon}</span>${t.label}</button>`).join("");
-  $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => { tab = b.dataset.t; localStorage.setItem("tab", tab); show(); });
+let page = localStorage.getItem("page") || "home";
+function drawSide() {
+  const d = cache.duel;
+  $("side").innerHTML = `<div class="brand">U1 Panel</div>` + PAGES.map((p) => p.grp ? `<div class="grp">${p.grp}</div>` : (() => {
+    const n = p.n ? p.n(d) : 0;
+    return `<button class="${p.id === page ? "on" : ""}" data-p="${p.id}"><span class="ic">${p.icon}</span>${p.label}${n ? `<span class="n${p.hot ? " hot" : ""}">${fmt(n)}</span>` : ""}</button>`;
+  })()).join("");
+  $("side").querySelectorAll("button").forEach((b) => b.onclick = () => { page = b.dataset.p; localStorage.setItem("page", page); $("side").classList.remove("open"); show(); window.scrollTo(0, 0); });
 }
 
 function show() {
-  drawTabs();
-  const t = TABS.find((x) => x.id === tab);
-  $("title").innerHTML = (tab === "home" ? "Genel bakış" : APPS[tab].full) + `<small id="sub">${cache.at ? "Güncellendi: " + new Date(cache.at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "Yükleniyor…"}</small>`;
+  drawSide();
+  const p = PAGES.find((x) => x.id === page) || PAGES[0];
+  tab = page === "kel" ? "kel" : page === "home" ? "home" : "duel";
+  const stamp = cache.at ? "Güncellendi: " + new Date(cache.at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "Yükleniyor…";
+  $("title").innerHTML = `${p.icon} ${p.label}<small id="sub">${["kel", "pine", "home"].includes(page) ? "" : "Düello · "}${stamp}</small>`;
   let html = "";
   if (errors.size) html += `<div class="err">Bazı veriler okunamadı (${esc([...errors].join(", "))}). Kurallar yeni yayınlandıysa bir dakika sonra yenileyin.</div>`;
-  if (tab === "pine") html += renderPine();
+  const d = cache.duel;
+  if (page === "pine") html += renderPine();
   else if (!cache.at) html += `<div class="grid skeleton">${tile(null, "&nbsp;").repeat(6)}</div>`;
-  else if (tab === "home") html += renderHome(cache.duel, cache.kel);
-  else if (tab === "duel") html += renderDuel(cache.duel);
-  else if (tab === "kel") html += renderKel(cache.kel);
-  html += `<div class="stamp">U1 Games · yalnızca okuma · <a href="#" id="out2" style="color:var(--faint)">çıkış</a></div>`;
+  else html += ({
+    home: () => renderHome(cache.duel, cache.kel), kel: () => renderKel(cache.kel),
+    live: () => pageLive(d), games: () => pageGames(d), members: () => pageMembers(d), league: () => pageLeague(d), buys: () => pageBuys(d),
+    support: () => pageSupport(d), health: () => pageHealth(d), theme: () => pageTheme(d), reports: () => pageReports(d),
+  }[page] || (() => ""))();
+  html += `<div class="stamp">U1 Games · <a href="#" id="out2" style="color:var(--faint)">çıkış</a></div>`;
   $("view").innerHTML = html;
-  $("view").querySelectorAll(".sub button").forEach((b) => b.onclick = () => { dtab = b.dataset.d; localStorage.setItem("dtab", dtab); show(); });
+  $("view").querySelectorAll(".sub button[data-d]").forEach((b) => b.onclick = () => { dtab = b.dataset.d; localStorage.setItem("dtab", dtab); show(); });
+  $("view").querySelectorAll(".sub button[data-s]").forEach((b) => b.onclick = () => { stab = b.dataset.s; localStorage.setItem("stab", stab); show(); });
   $("view").querySelectorAll("[data-theme]").forEach((b) => b.onclick = () => setTheme(b.dataset.theme));
+  $("view").querySelectorAll("[data-reply]").forEach((b) => b.onclick = () => ticketAct(b.dataset.reply, "reply"));
+  $("view").querySelectorAll("[data-close]").forEach((b) => b.onclick = () => ticketAct(b.dataset.close, "close"));
+  $("view").querySelectorAll("[data-reopen]").forEach((b) => b.onclick = () => ticketAct(b.dataset.reopen, "open"));
   $("out2").onclick = (e) => { e.preventDefault(); signOut(auth); };
 }
+$("menu").onclick = () => $("side").classList.toggle("open");
+document.addEventListener("click", (e) => { if ($("side").classList.contains("open") && !$("side").contains(e.target) && e.target.id !== "menu") $("side").classList.remove("open"); });
 
 async function refresh() {
   if (busy) return;
