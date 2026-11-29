@@ -372,7 +372,15 @@ async function loadKel() {
 
 // ---------------------------------------------------------------- views
 const tile = (v, k, d = "") => `<div class="tile"><div class="v">${fmt(v)}</div><div class="k">${k}</div>${d ? `<div class="d">${d}</div>` : ""}</div>`;
-const av = (nick, i) => `<div class="av" style="background:${AV[(i ?? 0) % AV.length]}">${esc((nick || "?").slice(0, 1).toUpperCase())}</div>`;
+// avatar = picture + frame × 10000; pictures below 1000 are a colour index, above are store characters
+const FRAMEC = { 1: "#e53950", 2: "#3d8bff", 3: "#2dbe6c", 4: "#9b5cff", 5: "#ff8a1f", 6: "#ff6fb5", 7: "#ffa62b", 8: "#ff7a00", 9: "#e0a800" };
+const av = (nick, i) => {
+  const n = i ?? 0, pic = n % 10000, fr = Math.floor(n / 10000);
+  const bg = pic >= 1000 ? "#7b62b8" : AV[pic % AV.length];
+  const ring = FRAMEC[fr] ? `box-shadow:0 0 0 3px ${FRAMEC[fr]};` : "";
+  const txt = pic >= 1200 ? "🎁" : pic >= 1000 ? "🐾" : esc((nick || "?").slice(0, 1).toUpperCase());
+  return `<div class="av" style="background:${bg};${ring}" title="${pic >= 1000 ? "karakter " + pic : "renk"}${fr ? " · çerçeve " + fr : ""}${fr === 9 ? " (Pro)" : ""}">${txt}</div>`;
+};
 
 function chart(b) {
   const max = Math.max(1, ...b.map((x) => x.n));
@@ -547,12 +555,14 @@ function pageMembers(d) {
 function pageLeague(d) {
   return `<div class="card"><h2>Aylık sıralama <span>${monthId()} · bu ay gerçek düellolarda kazanılan net altın (cüzdan değil)</span></h2>${leagueList(d.league, "gold", "altın")}</div>`;
 }
+const BUYNAME = { char_basic: "Karakter", char_special: "Özel karakter", char_theme: "Sezon karakteri", frame_basic: "Çerçeve", frame_special: "Özel çerçeve", pro: "Düello Pro aboneliği" };
+const buyTitle = (x) => x.get("gold") ? fmt(x.get("gold")) + " altın" : esc((BUYNAME[x.get("product")] || x.get("product") || "Satın alma") + (x.get("item") ? " · " + x.get("item") : ""));
 function pageBuys(d) {
   const gold = d.buys.reduce((s, x) => s + (x.get("gold") || 0), 0);
-  return `<div class="grid">${tile(d.buysToday, "Bugün satın alma")}${tile(gold, "Son alımlarda altın", d.buys.length + " alım")}</div>
+  return `<div class="grid">${tile(d.buysToday, "Bugün satın alma")}${tile(gold, "Son alımlarda altın", d.buys.length + " alım")}${tile(d.buys.filter((x) => x.get("product") === "pro").length, "Pro abonelik", "son alımlarda")}</div>
   <div class="card"><h2>Son satın almalar</h2>${d.buys.length ? `<ul class="list">${d.buys.map((x) => `<li>
-      <div class="av" style="background:var(--gold)">₺</div>
-      <div class="main"><div class="t">${fmt(x.get("gold"))} altın</div><div class="s">${esc(x.get("nick") || "")} · ${esc(x.get("product") || "")}</div></div>
+      <div class="av" style="background:var(--gold)">${x.get("product") === "pro" ? "⭐" : "₺"}</div>
+      <div class="main"><div class="t">${buyTitle(x)}</div><div class="s">${esc(x.get("nick") || "")} · ${esc(x.get("product") || "")}${x.get("orderId") ? " · " + esc(x.get("orderId")) : ""}</div></div>
       <div class="r">${ago(msOf(x.get("at")))}</div></li>`).join("")}</ul>` : `<div class="empty">Henüz kayıtlı satın alma yok.</div>`}
     <a class="btn" href="${APPS.duel.play}" target="_blank" rel="noopener">Play Console'da aç ↗</a></div>`;
 }
