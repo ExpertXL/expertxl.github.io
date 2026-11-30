@@ -296,7 +296,7 @@ async function loadDuel() {
     count(query(duels, where("status", "==", "open"))),
     count(query(duels, where("createdAt", ">=", ts(dayStart())))),
     safe(getDocs(query(collection(db, "duel_reports"), orderBy("at", "desc"), limit(10)))),
-    safe(getDocs(query(collection(db, "duel_purchases"), orderBy("at", "desc"), limit(15)))),
+    safe(getDocs(query(collection(db, "duel_purchases"), orderBy("at", "desc"), limit(1000)))),
     count(query(collection(db, "duel_purchases"), where("at", ">=", ts(dayStart())))),
     safe(getDocs(query(collection(db, "duel_leagues", monthId(), "players"), orderBy("gold", "desc"), limit(8)))),
   ]);
@@ -321,6 +321,7 @@ async function loadDuel() {
   const act = activeDocs?.docs || [];
   const themeDoc = await safe(getDoc(doc(db, "duel_config", "theme")));
   const limitsDoc = await safe(getDoc(doc(db, "duel_config", "limits")));
+  const proNow = await safe(count(query(collection(db, "duel_users"), where("pro", "==", true))));
   const [tickets, errs] = await Promise.all([
     safe(getDocs(query(collection(db, "duel_tickets"), orderBy("updatedAt", "desc"), limit(150)))),
     safe(getDocs(query(collection(db, "duel_errors"), orderBy("at", "desc"), limit(300)))),
@@ -333,6 +334,7 @@ async function loadDuel() {
     botTop: botTop?.docs || [], botSum: botSum || { n: 0, w: 0 }, dailyToday, dailyList: dailyList?.docs || [],
     theme: themeDoc?.exists() ? themeDoc.data() : { active: "none" },
     timedLimit: limitsDoc?.exists() ? limitsDoc.get("timedLimit") !== false : true,
+    proNow,
     tickets: tickets?.docs || [], errs: errs?.docs || [] };
 }
 
@@ -575,13 +577,90 @@ function pageLeague(d) {
 }
 const BUYNAME = { char_basic: "Karakter", char_special: "Özel karakter", char_theme: "Sezon karakteri", frame_basic: "Çerçeve", frame_special: "Özel çerçeve", pro: "Düello Pro aboneliği" };
 const buyTitle = (x) => x.get("gold") ? fmt(x.get("gold")) + " altın" : esc((BUYNAME[x.get("product")] || x.get("product") || "Satın alma") + (x.get("item") ? " · " + x.get("item") : ""));
+// Türkiye list prices (TL) for purchases recorded before the app sent the paid price (1.7.2)
+const LIST_TL = { char_basic: 24.99, char_special: 49.99, char_theme: 34.99, frame_basic: 19.99, frame_special: 34.99,
+  gold_1000: 59.99, gold_2500: 119.99, gold_6000: 239.99, gold_15000: 479.99, pro_aylik: 49.99, pro_yillik: 399.99 };
+const GOLD_PACK = { 1000: "gold_1000", 2500: "gold_2500", 6000: "gold_6000", 15000: "gold_15000" };
+// what one purchase brought in: the price Google Play showed (from 1.7.2) or the Türkiye list price (estimate)
+function paidOf(x) {
+  if (x.get("trial") === true) return { amt: 0, cur: x.get("currency") || "TRY", est: false, trial: true };
+  const m = x.get("micros");
+  if (m) return { amt: m / 1e6 * (x.get("qty") || 1), cur: x.get("currency") || "TRY", est: false };
+  let key = x.get("product");
+  if (key === "pro") key = "pro_" + (x.get("plan") || "aylik");
+  if (!LIST_TL[key] && x.get("gold")) key = GOLD_PACK[x.get("gold")] || key;
+  return { amt: LIST_TL[key] || 0, cur: "TRY", est: true };
+}
+const money = (v, cur = "TRY") => new Intl.NumberFormat("tr-TR", { style: "currency", currency: cur, maximumFractionDigits: 2 }).format(v);
+const kindOf = (x) => { const p = x.get("product") || ""; return p === "pro" ? "Düello Pro" : p.startsWith("gold") || x.get("gold") ? "Altın paketi" : p.startsWith("char") ? "Karakter" : p.startsWith("frame") ? "Çerçeve" : "Diğer"; };
+const tileS = (v, k, d = "") => `<div class="tile"><div class="v">${v}</div><div class="k">${k}</div>${d ? `<div class="d">${d}</div>` : ""}</div>`;
+
 function pageBuys(d) {
-  const gold = d.buys.reduce((s, x) => s + (x.get("gold") || 0), 0);
-  return `<div class="grid">${tile(d.buysToday, "Bugün satın alma")}${tile(gold, "Son alımlarda altın", d.buys.length + " alım")}${tile(d.buys.filter((x) => x.get("product") === "pro").length, "Pro abonelik", "son alımlarda")}</div>
-  <div class="card"><h2>Son satın almalar</h2>${d.buys.length ? `<ul class="list">${d.buys.map((x) => `<li>
-      <div class="av" style="background:var(--gold)">${x.get("product") === "pro" ? "⭐" : "₺"}</div>
-      <div class="main"><div class="t">${buyTitle(x)}</div><div class="s">${esc(x.get("nick") || "")} · ${esc(x.get("product") || "")}${x.get("orderId") ? " · " + esc(x.get("orderId")) : ""}</div></div>
-      <div class="r">${ago(msOf(x.get("at")))}</div></li>`).join("")}</ul>` : `<div class="empty">Henüz kayıtlı satın alma yok.</div>`}
+  const t = now();
+  const all = d.buys.filter((x) => !String(x.get("nick") || "").startsWith("zztest"));
+  if (!all.length) return `<div class="card"><h2>Satın almalar</h2><div class="empty">Henüz kayıtlı satın alma yok.</div></div>`;
+  const rows = all.map((x) => ({ x, at: msOf(x.get("at")) || 0, ...paidOf(x) }));
+  const tl = rows.filter((r) => r.cur === "TRY");
+  const sum = (list) => list.reduce((s, r) => s + r.amt, 0);
+  const since = (days) => tl.filter((r) => r.at >= dayStart(t - (days - 1) * 864e5));
+  const total = sum(tl), today = sum(since(1)), week = sum(since(7)), month = sum(since(30));
+  const other = {};
+  rows.filter((r) => r.cur !== "TRY").forEach((r) => other[r.cur] = (other[r.cur] || 0) + r.amt);
+  const otherTxt = Object.entries(other).map(([c, v]) => money(v, c)).join(" · ");
+  const estN = rows.filter((r) => r.est).length;
+  // buyers
+  const by = {};
+  rows.forEach((r) => {
+    const uid = r.x.get("uid") || r.x.get("nick") || "?";
+    const b = by[uid] || (by[uid] = { nick: r.x.get("nick") || "Oyuncu", n: 0, tl: 0, last: 0, lastWhat: "", kinds: new Set() });
+    b.n++; if (r.cur === "TRY") b.tl += r.amt; b.kinds.add(kindOf(r.x));
+    if (r.at > b.last) { b.last = r.at; b.lastWhat = buyTitle(r.x); }
+  });
+  const buyers = Object.values(by);
+  const repeat = buyers.filter((b) => b.n > 1).length;
+  const avg = tl.length ? total / tl.filter((r) => !r.trial).length || 0 : 0;
+  // products
+  const prod = {};
+  rows.forEach((r) => {
+    const k = kindOf(r.x) === "Altın paketi" ? fmt(r.x.get("gold") || 0) + " altın" : (BUYNAME[r.x.get("product")] || r.x.get("product") || "Diğer") + (r.x.get("product") === "pro" ? " · " + (r.x.get("plan") === "yillik" ? "yıllık" : "aylık") : "");
+    const p = prod[k] || (prod[k] = { n: 0, tl: 0, trial: 0 });
+    p.n++; if (r.cur === "TRY") p.tl += r.amt; if (r.trial) p.trial++;
+  });
+  const prodRows = Object.entries(prod).sort((a, b) => b[1].tl - a[1].tl || b[1].n - a[1].n);
+  // daily revenue, last 14 days
+  const start = dayStart(t - 13 * 864e5);
+  const days = Array.from({ length: 14 }, (_, i) => ({ t: start + i * 864e5, n: 0 }));
+  tl.forEach((r) => { if (r.at >= start) { const i = Math.floor((dayStart(r.at) - start) / 864e5); if (days[i]) days[i].n += r.amt; } });
+  const maxD = Math.max(1, ...days.map((x) => x.n));
+  const dayBars = `<div class="bars">${days.map((x) => `<div><b style="height:${Math.max(3, (x.n / maxD) * 100)}%">${x.n ? `<em>${Math.round(x.n)}</em>` : ""}</b><span>${new Date(x.t).getDate()}</span></div>`).join("")}</div>`;
+  // hour of day (Istanbul)
+  const hours = Array(24).fill(0);
+  rows.forEach((r) => { hours[new Date(r.at + 3 * 36e5).getUTCHours()]++; });
+  const peak = hours.indexOf(Math.max(...hours));
+  const share = (v) => total ? Math.round(v * 100 / total) + "%" : "–";
+  const payRate = d.total ? (buyers.length * 100 / d.total).toFixed(1) + "%" : "–";
+
+  return `<div class="grid">
+      ${tileS(money(total), "Toplam gelir", "Google payı sonrası ~" + money(total * 0.85))}
+      ${tileS(money(month), "Son 30 gün", "son 7 gün " + money(week))}
+      ${tileS(money(today), "Bugün", fmt(d.buysToday) + " alım")}
+      ${tile(rows.length, "Toplam alım", estN ? estN + " eski alımın tutarı Türkiye liste fiyatından tahmini" : "tutarlar Google Play'den")}
+      ${tile(buyers.length, "Ödeyen oyuncu", "tüm üyelerin " + payRate + "'i · " + repeat + " kişi birden fazla aldı")}
+      ${tileS(money(avg || 0), "Ortalama alım", "en yoğun saat " + String(peak).padStart(2, "0") + ":00")}
+      ${tile(d.proNow, "Şu an Pro üye", rows.filter((r) => r.trial).length + " deneme başlangıcı kayıtlı")}
+    </div>
+    ${otherTxt ? `<div class="card"><h2>Yurt dışı gelir <span>Türk lirası dışındaki para birimleri</span></h2><div style="font-weight:800;font-size:18px">${esc(otherTxt)}</div></div>` : ""}
+    <div class="card" style="--accent:var(--gold)"><h2>Günlük gelir <span>son 14 gün · TL</span></h2>${dayBars}</div>
+    <div class="card"><h2>Ürünlere göre <span>adet · gelir · pay</span></h2><ul class="list">${prodRows.map(([k, p]) => `<li>
+      <div class="main"><div class="t">${esc(k)}</div><div class="s">${fmt(p.n)} alım${p.trial ? " · " + p.trial + " deneme" : ""}</div></div>
+      <div class="r"><b>${money(p.tl)}</b><br>${share(p.tl)}</div></li>`).join("")}</ul></div>
+    <div class="card"><h2>En çok harcayanlar <span>toplam · son aldığı</span></h2><ul class="list">${buyers.sort((a, b) => b.tl - a.tl || b.n - a.n).slice(0, 15).map((b) => `<li>
+      ${av(b.nick, 0)}<div class="main"><div class="t">${esc(b.nick)}</div><div class="s">${fmt(b.n)} alım · ${esc([...b.kinds].join(", "))} · son: ${b.lastWhat}</div></div>
+      <div class="r"><b>${money(b.tl)}</b><br>${ago(b.last)}</div></li>`).join("")}</ul></div>
+    <div class="card"><h2>Son satın almalar <span>kim, ne, ne zaman</span></h2><ul class="list">${rows.slice(0, 40).map((r) => `<li>
+      <div class="av" style="background:var(--gold)">${r.x.get("product") === "pro" ? "⭐" : "₺"}</div>
+      <div class="main"><div class="t">${esc(r.x.get("nick") || "Oyuncu")} · ${buyTitle(r.x)}</div><div class="s">${r.trial ? "ücretsiz deneme başladı" : esc(r.x.get("price") || money(r.amt, r.cur) + (r.est ? " (tahmini)" : ""))}${r.x.get("orderId") ? " · " + esc(r.x.get("orderId")) : ""}</div></div>
+      <div class="r">${ago(r.at)}</div></li>`).join("")}</ul>
     <a class="btn" href="${APPS.duel.play}" target="_blank" rel="noopener">Play Console'da aç ↗</a></div>`;
 }
 function pageReports(d) { return `<div class="card"><h2>Şikâyetler</h2>${reportList(d.reports)}</div>`; }
