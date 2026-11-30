@@ -151,6 +151,16 @@ def wrap(d, text, f, width):
     return out
 
 
+# words fine in the game but not for an advert post (death, violence, sex, religion, politics, illness…)
+SENSITIVE = set("""
+ölüm ölmek ölümcül ölümüne ölesiye ceset kanı kurban şiddet savaş savaşçı savaşmak silah tabanca tüfek mermi füze bomba dinamit
+patlamak darbe bıçak zehir zehirlemek kavga nefret küfür hırsız mahkum mahkumiyet hapis hapishane cezaevi ceza tecrit köle
+kaza kazara yangın deprem felaket iflas borç vergi kürtaj hamile düşük cinsel çıplak eşcinsel lezbiyen meme popo tuvalet
+içki alkol alkolik bira şarap kumar kumarbaz kumarhane hasta hastalık hastane felç dini dindar kilise siyaset siyasi seçim
+asker askeri ordu domuz çirkin şişman ahmak mezar nazi
+""".split())
+
+
 def make(kind, day, rnd, meaning=None):
     im = background()
     d = ImageDraw.Draw(im)
@@ -171,7 +181,7 @@ def make(kind, day, rnd, meaning=None):
     elif kind == "duel":
         n = rnd.choice([5, 5, 6, 6, 7])
         today_word = daily(day)
-        ans = rnd.choice([w for w in answers(n) if w != today_word])
+        ans = rnd.choice([w for w in answers(n) if w != today_word and w not in SENSITIVE])
         rows = solve(ans, rnd, 3 if n >= 6 else rnd.choice([3, 4]))
         centered(d, 290, "Rakibimden önce buldum!", big, SUN)
         centered(d, 350, f"{n} harfli düello · {len(rows)}. hamlede", mid, MUTED)
