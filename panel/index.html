@@ -151,6 +151,8 @@
   .stamp { text-align: center; color: var(--faint); font-size: 12px; margin: 4px 0 14px; }
   .hidden { display: none !important; }
   .skeleton .v { color: transparent; background: var(--card2); border-radius: 8px; width: 60%; }
+  .mini{border:0;border-radius:10px;padding:5px 10px;margin-top:4px;font-weight:800;font-size:12px;font-family:inherit;background:rgba(255,255,255,.12);color:inherit;cursor:pointer}
+  .mini:hover{background:rgba(255,255,255,.22)}
 </style>
 </head>
 <body>
@@ -196,7 +198,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebas
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification,
   sendPasswordResetEmail, signOut, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import { getFirestore, collection, collectionGroup, query, where, orderBy, limit, getDocs, getDoc, doc, getCountFromServer, Timestamp,
-  onSnapshot, getAggregateFromServer, sum, setDoc, serverTimestamp, updateDoc, arrayUnion }
+  onSnapshot, getAggregateFromServer, sum, setDoc, serverTimestamp, updateDoc, arrayUnion, arrayRemove, deleteDoc }
   from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const app = initializeApp({
@@ -321,6 +323,7 @@ async function loadDuel() {
   const act = activeDocs?.docs || [];
   const themeDoc = await safe(getDoc(doc(db, "duel_config", "theme")));
   const limitsDoc = await safe(getDoc(doc(db, "duel_config", "limits")));
+  const testsDoc = await safe(getDoc(doc(db, "duel_config", "purchaseTests")));
   const proNow = await safe(count(query(collection(db, "duel_users"), where("pro", "==", true))));
   const [tickets, errs] = await Promise.all([
     safe(getDocs(query(collection(db, "duel_tickets"), orderBy("updatedAt", "desc"), limit(150)))),
@@ -336,6 +339,7 @@ async function loadDuel() {
     timedLimit: limitsDoc?.exists() ? limitsDoc.get("timedLimit") !== false : true,
     arenaSteps: (limitsDoc?.exists() && Array.isArray(limitsDoc.get("arenaSteps")) && limitsDoc.get("arenaSteps").length === 4) ? limitsDoc.get("arenaSteps") : [3, 5, 7, 10],
     proNow,
+    buyTests: new Set(testsDoc?.exists() ? testsDoc.get("ids") || [] : []),
     tickets: tickets?.docs || [], errs: errs?.docs || [] };
 }
 
@@ -570,7 +574,7 @@ const PAGES = [
   { id: "games", label: "Oyunlar", icon: "⚔️", n: (d) => d && (d.live.length + d.timed.length) },
   { id: "members", label: "Üyeler", icon: "👥", n: (d) => d && d.today },
   { id: "league", label: "Sıralama", icon: "🏆" },
-  { id: "buys", label: "Satın almalar", icon: "🪙", n: (d) => d && d.buysToday },
+  { id: "buys", label: "Satın almalar", icon: "🪙", n: (d) => d && realBuys(d).filter((x) => (msOf(x.get("at")) || 0) >= dayStart(now())).length },
   { id: "support", label: "Destek", icon: "🛟", n: (d) => d && d.tickets.filter((x) => x.get("status") === "open").length, hot: true },
   { id: "health", label: "Sağlık", icon: "🩺", n: (d) => d && d.errs.filter((x) => now() - (msOf(x.get("at")) || 0) < 864e5).length, hot: true },
   { id: "theme", label: "Tema ve kurallar", icon: "🎨" },
@@ -614,10 +618,24 @@ const money = (v, cur = "TRY") => new Intl.NumberFormat("tr-TR", { style: "curre
 const kindOf = (x) => { const p = x.get("product") || ""; return p === "pro" ? "Düello Pro" : p.startsWith("gold") || x.get("gold") ? "Altın paketi" : p.startsWith("char") ? "Karakter" : p.startsWith("frame") ? "Çerçeve" : "Diğer"; };
 const tileS = (v, k, d = "") => `<div class="tile"><div class="v">${v}</div><div class="k">${k}</div>${d ? `<div class="d">${d}</div>` : ""}</div>`;
 
+// purchases marked as tests in the panel (duel_config/purchaseTests) stay out of every figure
+const realBuys = (d) => d.buys.filter((x) => !String(x.get("nick") || "").startsWith("zztest") && !(d.buyTests || new Set()).has(x.id));
+async function markTest(id, on) {
+  try {
+    await setDoc(doc(db, "duel_config", "purchaseTests"), { ids: on ? arrayUnion(id) : arrayRemove(id), updatedAt: serverTimestamp() }, { merge: true });
+    if (on) cache.duel.buyTests.add(id); else cache.duel.buyTests.delete(id);
+    show();
+  } catch (e) { alert("Kaydedilemedi: " + (e.code || e.message)); }
+}
+
 function pageBuys(d) {
   const t = now();
-  const all = d.buys.filter((x) => !String(x.get("nick") || "").startsWith("zztest"));
-  if (!all.length) return `<div class="card"><h2>Satın almalar</h2><div class="empty">Henüz kayıtlı satın alma yok.</div></div>`;
+  const all = realBuys(d);
+  const tests = d.buys.filter((x) => (d.buyTests || new Set()).has(x.id));
+  const testCard = tests.length ? `<div class="card"><h2>Deneme alımlar <span>rakamlara katılmaz · ${fmt(tests.length)}</span></h2><ul class="list">${tests.map((x) => `<li>
+      <div class="main"><div class="t">${esc(x.get("nick") || "Oyuncu")} · ${buyTitle(x)}</div><div class="s">${esc(x.get("price") || "")}${x.get("orderId") ? " · " + esc(x.get("orderId")) : ""}</div></div>
+      <div class="r">${ago(msOf(x.get("at")) || 0)}<br><button class="mini" data-test="${x.id}" data-on="0">Gerçek alım say</button></div></li>`).join("")}</ul></div>` : "";
+  if (!all.length) return `<div class="card"><h2>Satın almalar</h2><div class="empty">Henüz gerçek satın alma yok.</div></div>` + testCard;
   const rows = all.map((x) => ({ x, at: msOf(x.get("at")) || 0, ...paidOf(x) }));
   const tl = rows.filter((r) => r.cur === "TRY");
   const sum = (list) => list.reduce((s, r) => s + r.amt, 0);
@@ -662,7 +680,7 @@ function pageBuys(d) {
   return `<div class="grid">
       ${tileS(money(total), "Toplam gelir", "Google payı sonrası ~" + money(total * 0.85))}
       ${tileS(money(month), "Son 30 gün", "son 7 gün " + money(week))}
-      ${tileS(money(today), "Bugün", fmt(d.buysToday) + " alım")}
+      ${tileS(money(today), "Bugün", fmt(since(1).length) + " alım")}
       ${tile(rows.length, "Toplam alım", estN ? estN + " eski alımın tutarı Türkiye liste fiyatından tahmini" : "tutarlar Google Play'den")}
       ${tile(buyers.length, "Ödeyen oyuncu", "tüm üyelerin " + payRate + "'i · " + repeat + " kişi birden fazla aldı")}
       ${tileS(money(avg || 0), "Ortalama alım", "en yoğun saat " + String(peak).padStart(2, "0") + ":00")}
@@ -679,8 +697,9 @@ function pageBuys(d) {
     <div class="card"><h2>Son satın almalar <span>kim, ne, ne zaman</span></h2><ul class="list">${rows.slice(0, 40).map((r) => `<li>
       <div class="av" style="background:var(--gold)">${r.x.get("product") === "pro" ? "⭐" : "₺"}</div>
       <div class="main"><div class="t">${esc(r.x.get("nick") || "Oyuncu")} · ${buyTitle(r.x)}</div><div class="s">${r.trial ? "ücretsiz deneme başladı" : esc(r.x.get("price") || money(r.amt, r.cur) + (r.est ? " (tahmini)" : ""))}${r.x.get("orderId") ? " · " + esc(r.x.get("orderId")) : ""}</div></div>
-      <div class="r">${ago(r.at)}</div></li>`).join("")}</ul>
-    <a class="btn" href="${APPS.duel.play}" target="_blank" rel="noopener">Play Console'da aç ↗</a></div>`;
+      <div class="r">${ago(r.at)}<br><button class="mini" data-test="${r.x.id}" data-on="1">Deneme</button></div></li>`).join("")}</ul>
+    <div class="hint">Kendi denemelerini "Deneme" ile işaretle: rakamlardan çıkar, aşağıda ayrı listelenir. Google Play'de iade etmek için Play Console › Siparişler.</div>
+    <a class="btn" href="${APPS.duel.play}" target="_blank" rel="noopener">Play Console'da aç ↗</a></div>${testCard}`;
 }
 function pageReports(d) { return `<div class="card"><h2>Şikâyetler</h2>${reportList(d.reports)}</div>`; }
 function pageTheme(d) { return duelSub(d, ["theme"]); }
@@ -743,8 +762,22 @@ function pageHealth(d) {
   <div class="card"><h2>Uygulamadan gelen hatalar <span>son 7 gün · ${fmt(errs.length)}</span></h2>
     ${rows.length ? `<ul class="list">${rows.map(([k, l]) => `<li><div class="main"><div class="t">${esc(k)}</div>
       <div class="s">${esc([...new Set(l.map((x) => x.get("version")).filter(Boolean))].join(", "))} · ${esc([...new Set(l.map((x) => x.get("device")).filter(Boolean))].slice(0, 3).join(", "))}</div></div>
-      <div class="r">${fmt(l.length)}×<br>${ago(msOf(l[0].get("at")))}</div></li>`).join("")}</ul>`
-      : `<div class="empty">Kayıtlı hata yok. Düello 1.5.0'dan itibaren giriş hataları ve çökmeler burada toplanır.</div>`}</div>`;
+      <div class="r">${fmt(l.length)}×<br>${ago(msOf(l[0].get("at")))}<br><button class="mini" data-errclose="${esc(k)}">Kapat</button></div></li>`).join("")}</ul>
+      <button class="mini" data-errclose="*" style="margin-top:8px">Tümünü kapat</button>
+      <div class="hint">Kapatılan hata kayıtları silinir; aynı hata tekrar olursa yeniden burada görünür.</div>`
+      : `<div class="empty">Açık hata yok. Düello 1.5.0'dan itibaren giriş hataları ve çökmeler burada toplanır.</div>`}</div>`;
+}
+
+// "Kapat": deletes the error reports of that group (all of them with "*")
+async function closeErrors(key) {
+  const d = cache.duel;
+  const keyOf = (x) => (x.get("where") || "?") + " · " + String(x.get("msg") || "").slice(0, 90);
+  const hit = d.errs.filter((x) => key === "*" || keyOf(x) === key);
+  if (!hit.length || !confirm(`${hit.length} hata kaydı silinsin mi?`)) return;
+  const gone = new Set();
+  for (const x of hit) { try { await deleteDoc(x.ref); gone.add(x.id); } catch (e) { console.warn(e); } }
+  d.errs = d.errs.filter((x) => !gone.has(x.id));
+  show();
 }
 
 function renderKel(k) {
@@ -782,7 +815,7 @@ function renderHome(d, k) {
   return `<div class="hero" style="--accent:#ffd65c"><div class="row"><div><div class="big">${fmt(totalOnline)}</div>
     <div class="lbl">şu an tüm oyunlarda</div></div><span class="live"><i></i>CANLI</span></div></div>
   <div class="apps">
-    ${card(APPS.duel, d, `<div class="note" style="margin-top:8px">${fmt(d?.active)} düello sürüyor · bugün ${fmt(d?.buysToday)} satın alma</div>`)}
+    ${card(APPS.duel, d, `<div class="note" style="margin-top:8px">${fmt(d?.active)} düello sürüyor · bugün ${fmt(d ? realBuys(d).filter((x) => (msOf(x.get("at")) || 0) >= dayStart(now())).length : 0)} satın alma</div>`)}
     ${card(APPS.kel, k, `<div class="note" style="margin-top:8px">${fmt(k?.active)} oyun sürüyor · ${fmt(k?.msgs)} sohbet mesajı</div>`)}
     <div class="appcard" style="--c:${APPS.pine.color}"><div class="top"><div class="name">🌲 Pine Game</div></div>
       <div class="note">Sunucusuz oyun; istatistikleri Play Console'da.</div></div>
@@ -827,6 +860,8 @@ function show() {
   $("view").querySelectorAll("[data-theme]").forEach((b) => b.onclick = () => setTheme(b.dataset.theme));
   $("view").querySelectorAll("[data-limit]").forEach((b) => b.onclick = () => setTimedLimit(b.dataset.limit === "on"));
   $("view").querySelectorAll("[data-arena]").forEach((b) => b.onclick = () => setArenaSteps());
+  $("view").querySelectorAll("[data-errclose]").forEach((b) => b.onclick = () => closeErrors(b.dataset.errclose));
+  $("view").querySelectorAll("[data-test]").forEach((b) => b.onclick = () => markTest(b.dataset.test, b.dataset.on === "1"));
   $("view").querySelectorAll("[data-reply]").forEach((b) => b.onclick = () => ticketAct(b.dataset.reply, "reply"));
   $("view").querySelectorAll("[data-close]").forEach((b) => b.onclick = () => ticketAct(b.dataset.close, "close"));
   $("view").querySelectorAll("[data-reopen]").forEach((b) => b.onclick = () => ticketAct(b.dataset.reopen, "open"));
