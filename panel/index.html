@@ -334,6 +334,7 @@ async function loadDuel() {
     botTop: botTop?.docs || [], botSum: botSum || { n: 0, w: 0 }, dailyToday, dailyList: dailyList?.docs || [],
     theme: themeDoc?.exists() ? themeDoc.data() : { active: "none" },
     timedLimit: limitsDoc?.exists() ? limitsDoc.get("timedLimit") !== false : true,
+    arenaSteps: (limitsDoc?.exists() && Array.isArray(limitsDoc.get("arenaSteps")) && limitsDoc.get("arenaSteps").length === 4) ? limitsDoc.get("arenaSteps") : [3, 5, 7, 10],
     proNow,
     tickets: tickets?.docs || [], errs: errs?.docs || [] };
 }
@@ -506,7 +507,13 @@ function duelSub(d, keys) {
       <p class="hint">Açıkken oyuncu aynı anda en fazla 3 süreli oyun açabilir (Pro üyeler 10). Kapalıyken herkes istediği kadar açar. Düello 1.7.2 ve sonrası birkaç saniye içinde uyar.</p>
       <button class="themebtn${d.timedLimit ? " on" : ""}" data-limit="on"><b>Sınırı aç</b><span>${d.timedLimit ? "Şu an açık" : "3 oyun (Pro 10)"}</span></button>
       <button class="themebtn${d.timedLimit ? "" : " on"}" data-limit="off"><b>Sınırı kapat</b><span>${d.timedLimit ? "Oyuncu az olduğu sürece önerilir" : "Şu an kapalı"}</span></button>
-      <div id="limMsg" class="hint"></div></div>`;
+      <div id="limMsg" class="hint"></div></div>
+      <div class="card"><h2>Arena kademeleri <span>arka arkaya gerçek galibiyet</span></h2>
+      <p class="hint">Oyuncunun en iyi galibiyet serisi bu sayıya ulaşınca o arena açılır ve arenalar ekranında görünür. Hiç arena açmamış oyuncu arenaları görmez. Bilgisayara karşı maçlar sayılmaz. Düello 1.7.3 ve sonrası birkaç saniye içinde uyar.</p>
+      <div class="steps">${[["Tokyo Hız Arenası", 0], ["Roma Kolezyumu", 1], ["İstanbul Boğazı", 2], ["Paris Gecesi", 3]].map(([n, i]) =>
+        `<label style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0">${n}<input type="number" min="1" max="50" id="as${i}" value="${d.arenaSteps[i]}" style="width:80px"></label>`).join("")}</div>
+      <button class="themebtn small" data-arena="save"><b>Kademeleri kaydet</b><span>Şu an: ${d.arenaSteps.join(" · ")}</span></button>
+      <div id="asMsg" class="hint"></div></div>`;
   } else if (dtab === "daily") {
     body = `<div class="grid">${tile(d.dailyToday, "Bugün günün kelimesini çözen")}${tile(mode("daily"), "Şu an günün kelimesinde")}</div>
       <div class="card"><h2>Bugün çözenler</h2>${userList(d.dailyList, (u) => "seri " + fmt(u.get("streak") || 0) + " gün", (u) => fmt(u.get("gold")) + " altın", "Bugün henüz çözen yok.")}</div>`;
@@ -540,6 +547,18 @@ async function setTimedLimit(on) {
   try {
     await setDoc(doc(db, "duel_config", "limits"), { timedLimit: on, updatedAt: serverTimestamp(), by: auth.currentUser?.email || "" }, { merge: true });
     if (cache.duel) cache.duel.timedLimit = on;
+    show();
+  } catch (e) { msg.textContent = "Kaydedilemedi: " + (e.code || e.message); }
+}
+
+// how many real wins in a row open each arena in the Düello app (Tokyo, Rome, Istanbul, Paris)
+async function setArenaSteps() {
+  const msg = $("asMsg");
+  const steps = [0, 1, 2, 3].map((i) => Math.max(1, Math.min(50, parseInt($("as" + i).value, 10) || 1)));
+  msg.textContent = "Kaydediliyor…";
+  try {
+    await setDoc(doc(db, "duel_config", "limits"), { arenaSteps: steps, updatedAt: serverTimestamp(), by: auth.currentUser?.email || "" }, { merge: true });
+    if (cache.duel) cache.duel.arenaSteps = steps;
     show();
   } catch (e) { msg.textContent = "Kaydedilemedi: " + (e.code || e.message); }
 }
@@ -807,6 +826,7 @@ function show() {
   $("view").querySelectorAll(".sub button[data-s]").forEach((b) => b.onclick = () => { stab = b.dataset.s; localStorage.setItem("stab", stab); show(); });
   $("view").querySelectorAll("[data-theme]").forEach((b) => b.onclick = () => setTheme(b.dataset.theme));
   $("view").querySelectorAll("[data-limit]").forEach((b) => b.onclick = () => setTimedLimit(b.dataset.limit === "on"));
+  $("view").querySelectorAll("[data-arena]").forEach((b) => b.onclick = () => setArenaSteps());
   $("view").querySelectorAll("[data-reply]").forEach((b) => b.onclick = () => ticketAct(b.dataset.reply, "reply"));
   $("view").querySelectorAll("[data-close]").forEach((b) => b.onclick = () => ticketAct(b.dataset.close, "close"));
   $("view").querySelectorAll("[data-reopen]").forEach((b) => b.onclick = () => ticketAct(b.dataset.reopen, "open"));
