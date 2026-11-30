@@ -320,6 +320,7 @@ async function loadDuel() {
   ]);
   const act = activeDocs?.docs || [];
   const themeDoc = await safe(getDoc(doc(db, "duel_config", "theme")));
+  const limitsDoc = await safe(getDoc(doc(db, "duel_config", "limits")));
   const [tickets, errs] = await Promise.all([
     safe(getDocs(query(collection(db, "duel_tickets"), orderBy("updatedAt", "desc"), limit(150)))),
     safe(getDocs(query(collection(db, "duel_errors"), orderBy("at", "desc"), limit(300)))),
@@ -331,6 +332,7 @@ async function loadDuel() {
     dates: [...(dates1?.docs || []), ...(dates2?.docs || []), ...(dates3?.docs || [])].sort((a, b) => (a.get("startAt") || 0) - (b.get("startAt") || 0)),
     botTop: botTop?.docs || [], botSum: botSum || { n: 0, w: 0 }, dailyToday, dailyList: dailyList?.docs || [],
     theme: themeDoc?.exists() ? themeDoc.data() : { active: "none" },
+    timedLimit: limitsDoc?.exists() ? limitsDoc.get("timedLimit") !== false : true,
     tickets: tickets?.docs || [], errs: errs?.docs || [] };
 }
 
@@ -497,7 +499,12 @@ function duelSub(d, keys) {
         <label>Bitiş <input type="date" id="thTo"></label>
         <button class="themebtn small" data-theme="plan"><b>Planı kaydet</b><span>Bu tarihler arasında açık olur, sonra kendiliğinden Normal'e döner</span></button>
       </details>
-      <div id="thMsg" class="hint"></div></div>`;
+      <div id="thMsg" class="hint"></div></div>
+      <div class="card"><h2>Süreli oyun sınırı <span>${d.timedLimit ? "Açık: aynı anda en fazla 3 (Pro 10)" : "Kapalı: sınır yok"}</span></h2>
+      <p class="hint">Açıkken oyuncu aynı anda en fazla 3 süreli oyun açabilir (Pro üyeler 10). Kapalıyken herkes istediği kadar açar. Düello 1.7.2 ve sonrası birkaç saniye içinde uyar.</p>
+      <button class="themebtn${d.timedLimit ? " on" : ""}" data-limit="on"><b>Sınırı aç</b><span>${d.timedLimit ? "Şu an açık" : "3 oyun (Pro 10)"}</span></button>
+      <button class="themebtn${d.timedLimit ? "" : " on"}" data-limit="off"><b>Sınırı kapat</b><span>${d.timedLimit ? "Oyuncu az olduğu sürece önerilir" : "Şu an kapalı"}</span></button>
+      <div id="limMsg" class="hint"></div></div>`;
   } else if (dtab === "daily") {
     body = `<div class="grid">${tile(d.dailyToday, "Bugün günün kelimesini çözen")}${tile(mode("daily"), "Şu an günün kelimesinde")}</div>
       <div class="card"><h2>Bugün çözenler</h2>${userList(d.dailyList, (u) => "seri " + fmt(u.get("streak") || 0) + " gün", (u) => fmt(u.get("gold")) + " altın", "Bugün henüz çözen yok.")}</div>`;
@@ -524,6 +531,17 @@ async function setTheme(kind) {
   } catch (e) { msg.textContent = "Kaydedilemedi: " + (e.code || e.message); }
 }
 
+// the "3 timed games at once" rule in the Düello app, switched live
+async function setTimedLimit(on) {
+  const msg = $("limMsg");
+  msg.textContent = "Kaydediliyor…";
+  try {
+    await setDoc(doc(db, "duel_config", "limits"), { timedLimit: on, updatedAt: serverTimestamp(), by: auth.currentUser?.email || "" }, { merge: true });
+    if (cache.duel) cache.duel.timedLimit = on;
+    show();
+  } catch (e) { msg.textContent = "Kaydedilemedi: " + (e.code || e.message); }
+}
+
 const PAGES = [
   { id: "home", label: "Genel bakış", icon: "📊" },
   { grp: "DÜELLO" },
@@ -534,7 +552,7 @@ const PAGES = [
   { id: "buys", label: "Satın almalar", icon: "🪙", n: (d) => d && d.buysToday },
   { id: "support", label: "Destek", icon: "🛟", n: (d) => d && d.tickets.filter((x) => x.get("status") === "open").length, hot: true },
   { id: "health", label: "Sağlık", icon: "🩺", n: (d) => d && d.errs.filter((x) => now() - (msOf(x.get("at")) || 0) < 864e5).length, hot: true },
-  { id: "theme", label: "Tema", icon: "🎨" },
+  { id: "theme", label: "Tema ve kurallar", icon: "🎨" },
   { id: "reports", label: "Şikâyetler", icon: "🚩", n: (d) => d && d.reports.length },
   { grp: "DİĞER UYGULAMALAR" },
   { id: "kel", label: "Kelimeloji", icon: "🔤" },
@@ -709,6 +727,7 @@ function show() {
   $("view").querySelectorAll(".sub button[data-d]").forEach((b) => b.onclick = () => { dtab = b.dataset.d; localStorage.setItem("dtab", dtab); show(); });
   $("view").querySelectorAll(".sub button[data-s]").forEach((b) => b.onclick = () => { stab = b.dataset.s; localStorage.setItem("stab", stab); show(); });
   $("view").querySelectorAll("[data-theme]").forEach((b) => b.onclick = () => setTheme(b.dataset.theme));
+  $("view").querySelectorAll("[data-limit]").forEach((b) => b.onclick = () => setTimedLimit(b.dataset.limit === "on"));
   $("view").querySelectorAll("[data-reply]").forEach((b) => b.onclick = () => ticketAct(b.dataset.reply, "reply"));
   $("view").querySelectorAll("[data-close]").forEach((b) => b.onclick = () => ticketAct(b.dataset.close, "close"));
   $("view").querySelectorAll("[data-reopen]").forEach((b) => b.onclick = () => ticketAct(b.dataset.reopen, "open"));
