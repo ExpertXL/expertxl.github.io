@@ -217,27 +217,38 @@ def plan_send(out_dir):
 
 
 def send_reels():
-    """Instagram Reels from reels/plan.json, each booked once in posts/planned.json."""
+    """Reels from reels/plan.json to every channel, each booked once per channel in posts/planned.json.
+
+    A reel goes to Buffer only when it is due within REEL_AHEAD_H hours, so the Free plan's
+    10-posts-per-channel queue never fills up; past reels are never sent late.
+    """
     here = os.path.dirname(os.path.abspath(__file__))
     plan = json.load(open(os.path.join(here, "reels", "plan.json"), encoding="utf-8"))
     book_path = os.path.join(here, "posts", "planned.json")
     book = json.load(open(book_path, encoding="utf-8")) if os.path.exists(book_path) else {}
     base = os.environ["IMAGE_BASE"].rsplit("/posts", 1)[0] + "/reels"
-    chans = [c for c in channels() if c["service"].lower() == "instagram"]
+    ahead = dt.timedelta(hours=float(os.environ.get("REEL_AHEAD_H", "30")))
     now = dt.datetime.now(dt.timezone.utc)
+    chans = None
     failed = 0
     for r in plan:
-        if r["key"] in book:
-            continue
         at = dt.datetime.fromisoformat(r["at"].replace("Z", "+00:00"))
+        if r["key"] in book or at > now + ahead or at < now - dt.timedelta(hours=2):
+            continue
         due = r["at"] if at > now + dt.timedelta(minutes=5) else None
+        chans = chans if chans is not None else channels()
         for c in chans:
+            service = c["service"].lower()
+            k = f"{r['key']}@{service}"
+            if k in book:
+                continue
+            text = r["text"] if service == "instagram" else f"{r.get('short') or r['text']}\n\n👉 {STORE}"
             try:
-                print(r["key"], "->", send(c, r["text"], None, due=due, video=f"{base}/{r['file']}.mp4", cover_ms=r.get("cover_ms")))
-                book[r["key"]] = r["at"]
+                print(k, "->", send(c, text, None, due=due, video=f"{base}/{r['file']}.mp4", cover_ms=r.get("cover_ms")))
+                book[k] = r["at"]
             except Exception as e:  # noqa: BLE001
                 failed += 1
-                print(r["key"], "FAILED:", e)
+                print(k, "FAILED:", e)
     json.dump(book, open(book_path, "w", encoding="utf-8"), indent=1)
     if failed:
         sys.exit(1)
