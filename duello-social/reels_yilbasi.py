@@ -16,6 +16,7 @@ import wave
 import numpy as np
 from PIL import Image, ImageDraw
 
+import emblem_app
 import make_post as mp
 import reels as R
 
@@ -85,29 +86,20 @@ def santa_hat(d, left, right, base):
 _emb = {}
 
 
-def emblem_hat(size):
-    """The shield logo with a Santa hat sitting on the "D"."""
-    size = int(size)
-    if size in _emb:
-        return _emb[size]
-    pad = int(size * 0.25)
-    im = Image.new("RGBA", (size + 2 * pad, size + 2 * pad), (0, 0, 0, 0))
-    e = EMBLEM.resize((size, size), Image.LANCZOS)
-    im.paste(e, (pad, pad), e)
-    hat = Image.new("RGBA", im.size, (0, 0, 0, 0))
-    santa_hat(ImageDraw.Draw(hat), pad + size * 0.375, pad + size * 0.625, pad + size * 0.372)
-    hat = hat.rotate(10, resample=Image.BICUBIC, center=(pad + size * 0.5, pad + size * 0.372))
-    im.paste(hat, (0, 0), hat)
-    _emb[size] = im
-    return im
+def emblem_hat(size, hat=True):
+    """The emblem as the app draws it (big shield, swords behind, Santa hat on the shield's corner)."""
+    size = max(8, int(size) // 6 * 6)
+    if (size, hat) not in _emb:
+        _emb[(size, hat)] = emblem_app.render(size, hat)
+    return _emb[(size, hat)]
 
 
 def emblem(im, cx, cy, size, rot=0.0, hat=True):
     if size < 8:
         return
-    e = emblem_hat(size) if hat else EMBLEM.resize((int(size), int(size)), Image.LANCZOS)
+    e = emblem_hat(size, hat)
     if rot:
-        e = e.rotate(rot, resample=Image.BICUBIC)
+        e = e.rotate(rot, resample=Image.BICUBIC, expand=True)
     im.paste(e, (int(cx - e.width / 2), int(cy - e.height / 2)), e)
 
 
