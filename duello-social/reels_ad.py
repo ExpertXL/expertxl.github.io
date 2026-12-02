@@ -22,7 +22,7 @@ seg, back, ease, scaled_text, text, F = ny.seg, ny.back, ny.ease, ny.scaled_text
 LANGS = {
     "tr": dict(
         up=lambda s: s.replace("i", "İ").replace("ı", "I").upper(),
-        hook1="1'E 1 KELİME", hook2="DÜELLOSU", hook3="Rakibinden önce bulabilir misin?",
+        hook1="KELİME", hook2="DÜELLOSU", hook3="Rakibinden önce bulabilir misin?",
         head="YILBAŞI DÜELLOSU", me="Sen", opp="Rakip", dbl="x2 KATLADI!", won="KAZANDIN! +1.200 altın",
         pot=lambda n: f"{n:,}".replace(",", "."),
         name="DÜELLO", line="Rakibinden önce bul, potu kap!", store="Google Play'de ücretsiz", search="Ara: \"Düello\"",
@@ -31,7 +31,7 @@ LANGS = {
     ),
     "en": dict(
         up=str.upper,
-        hook1="1v1 WORD", hook2="DUEL", hook3="Can you find it before your rival?",
+        hook1="WORD", hook2="DUEL", hook3="Can you find it before your rival?",
         head="NEW YEAR DUEL", me="You", opp="Rival", dbl="x2 DOUBLED!", won="YOU WON! +1,200 gold",
         pot=lambda n: f"{n:,}",
         name="DUELLO", line="Beat your rival, take the pot!", store="Free on Google Play", search="Search: \"Duello Word Duel\"",
