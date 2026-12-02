@@ -86,7 +86,7 @@ _emb = {}
 
 
 def emblem_hat(size):
-    """The shield logo with the app's New Year Santa hat on its top corner."""
+    """The shield logo with a Santa hat sitting on the "D"."""
     size = int(size)
     if size in _emb:
         return _emb[size]
@@ -95,8 +95,8 @@ def emblem_hat(size):
     e = EMBLEM.resize((size, size), Image.LANCZOS)
     im.paste(e, (pad, pad), e)
     hat = Image.new("RGBA", im.size, (0, 0, 0, 0))
-    santa_hat(ImageDraw.Draw(hat), pad + size * 0.58, pad + size * 0.86, pad + size * 0.2)
-    hat = hat.rotate(-18, resample=Image.BICUBIC, center=(pad + size * 0.72, pad + size * 0.16))
+    santa_hat(ImageDraw.Draw(hat), pad + size * 0.375, pad + size * 0.625, pad + size * 0.372)
+    hat = hat.rotate(10, resample=Image.BICUBIC, center=(pad + size * 0.5, pad + size * 0.372))
     im.paste(hat, (0, 0), hat)
     _emb[size] = im
     return im
