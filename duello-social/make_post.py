@@ -134,7 +134,7 @@ def pill(d, y, text, fill=CORAL, fg=CREAM):
 
 
 def footer(d):
-    centered(d, H - 50, "Google Play'de ücretsiz · \"Düello\" ara", font("nunito_extrabold.ttf", 32), MUTED)
+    centered(d, H - 50, "App Store ve Google Play'de ücretsiz · \"Düello\" ara", font("nunito_extrabold.ttf", 32), MUTED)
 
 
 def wrap(d, text, f, width):

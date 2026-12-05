@@ -144,8 +144,8 @@ def end_card(im, t, line):
     emblem(im, W / 2, 700, 520 * s, rot=(1 - s) * -20)
     scaled_text(im, (W / 2, 1060), "DÜELLO", 150, CREAM, back(seg(t, 0.2, 0.7)))
     scaled_text(im, (W / 2, 1190), line, 56, SUN, 1, "nunito_extrabold.ttf", seg(t, 0.4, 0.8))
-    pill(im, 1400, "Google Play'de ücretsiz", fill=GREEN, scale=back(seg(t, 0.6, 1.1)))
-    scaled_text(im, (W / 2, 1560), "Ara: \"Düello\"", 50, MUTED, 1, "nunito_extrabold.ttf", seg(t, 0.9, 1.3))
+    pill(im, 1400, "App Store · Google Play", fill=GREEN, scale=back(seg(t, 0.6, 1.1)))
+    scaled_text(im, (W / 2, 1560), "Ücretsiz! Ara: \"Düello\"", 50, MUTED, 1, "nunito_extrabold.ttf", seg(t, 0.9, 1.3))
 
 
 # ---------------------------------------------------------------- reel 1: how many tries?

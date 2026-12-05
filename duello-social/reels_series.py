@@ -38,11 +38,11 @@ TXT = {
     "tr": dict(up=mp.up, top="BU KELİMEYİ", sub="BULABİLİR MİSİN?", hint="İpucu: ", comment="Yorumlara yaz!", got="Bildin mi?",
                head_w="YILBAŞI DÜELLOSU", head_c="KELİME DÜELLOSU", me="Sen", opp="Rakip", dbl="x2 KATLADI!",
                won="KAZANDIN! +{p} altın", pot=lambda n: f"{n:,}".replace(",", "."), name="DÜELLO",
-               store="Google Play'de ücretsiz", search="Ara: \"Düello\""),
+               store="App Store · Google Play", search="Ücretsiz! Ara: \"Düello\""),
     "en": dict(up=str.upper, top="CAN YOU GUESS", sub="THIS WORD?", hint="Hint: ", comment="Comment your guess!", got="Did you get it?",
                head_w="NEW YEAR DUEL", head_c="WORD DUEL", me="You", opp="Rival", dbl="x2 DOUBLED!",
                won="YOU WON! +{p} gold", pot=lambda n: f"{n:,}", name="DUELLO",
-               store="Free on Google Play", search="Search: \"Duello Word Duel\""),
+               store="App Store · Google Play", search="Free! Search: \"Duello Word Duel\""),
 }
 T, L = THEMES["winter"], TXT["tr"]
 _bg = {}

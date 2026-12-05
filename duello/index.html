@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Düello: Kelime Düellosu · İndir</title>
+<meta name="description" content="Düello: kelimeyi rakibinden önce bul, potu kap! App Store ve Google Play'de ücretsiz.">
+<meta property="og:title" content="Düello: Kelime Düellosu">
+<meta property="og:description" content="Kelimeyi rakibinden önce bul, potu kap! App Store ve Google Play'de ücretsiz.">
+<style>
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:-apple-system,system-ui,"Segoe UI",sans-serif;
+    background:linear-gradient(180deg,#4A2390,#2E1566);color:#fff;text-align:center}
+  main{padding:32px 24px;max-width:420px}
+  h1{font-size:40px;margin:0 0 8px;letter-spacing:.5px}
+  p{color:#D9CCF5;font-weight:700;margin:0 0 28px;line-height:1.4}
+  a.store{display:block;margin:12px 0;padding:16px 20px;border-radius:18px;font-weight:800;font-size:18px;text-decoration:none;color:#3A1C6E;background:#F7C948;box-shadow:inset 0 -4px 0 #C9961E}
+  a.store.play{background:#fff;box-shadow:inset 0 -4px 0 #B9A8DA}
+</style>
+</head>
+<body>
+<main>
+  <h1>DÜELLO</h1>
+  <p>Kelimeyi rakibinden önce bul, potu kap!<br>Find the word before your rival!</p>
+  <a class="store" id="ios" href="https://apps.apple.com/app/id6842832033">App Store'dan indir</a>
+  <a class="store play" id="android" href="https://play.google.com/store/apps/details?id=com.u1games.duello">Google Play'den indir</a>
+</main>
+<script>
+  // send each phone straight to its own store; everyone else picks from the two buttons
+  var ua = navigator.userAgent || "";
+  var iOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  // the App Store page opens once Apple has approved the app (expected by 8 December 2026)
+  if (iOS && Date.now() >= Date.UTC(2026, 11, 7, 21)) location.replace(document.getElementById("ios").href);
+  else if (/Android/.test(ua)) location.replace(document.getElementById("android").href);
+</script>
+</body>
+</html>

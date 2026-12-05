@@ -113,9 +113,9 @@ CAP = {
             "1 kelime, 2 rakip, katlanan pot ⚔️ Sen olsan kaçıncı satırda bulurdun?",
             "Düello böyle kazanılır 💪 Gerçek rakiplerle her gün yeni bir kelime.",
         ],
-        "tail": "\n\nHer gün yeni kelime, aylık lig ve ödüller 🏆\n📲 Google Play'de ücretsiz: \"Düello\"\n\n",
+        "tail": "\n\nHer gün yeni kelime, aylık lig ve ödüller 🏆\n📲 App Store ve Google Play'de ücretsiz: \"Düello\"\n\n",
         "tags": "#Düello #kelimeoyunu #bulmaca #wordle #türkçe #kelimebulmaca #zekaoyunu",
-        "short": "{first} 📲 Google Play'de ücretsiz: Düello #Düello #kelimeoyunu",
+        "short": "{first} 📲 App Store ve Google Play'de ücretsiz: Düello #Düello #kelimeoyunu",
     },
     "en": {
         "riddle": [
@@ -128,9 +128,9 @@ CAP = {
             "1 word, 2 players, a pot that doubles ⚔️ Which row would you have solved it on?",
             "This is how you win a word duel 💪 Real rivals, a new word every day.",
         ],
-        "tail": "\n\nA new word every day, monthly leagues and prizes 🏆\n📲 Free on Google Play: \"Duello Word Duel\"\n\n",
+        "tail": "\n\nA new word every day, monthly leagues and prizes 🏆\n📲 Free on the App Store and Google Play: \"Duello Word Duel\"\n\n",
         "tags": "#wordgame #wordle #wordgames #puzzle #brainteaser #wordpuzzle #mobilegame",
-        "short": "{first} 📲 Free on Google Play: Duello Word Duel #wordgame #wordle",
+        "short": "{first} 📲 Free on the App Store and Google Play: Duello Word Duel #wordgame #wordle",
     },
 }
 

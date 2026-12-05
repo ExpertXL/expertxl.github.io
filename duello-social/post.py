@@ -20,7 +20,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_post  # noqa: E402
 
 API = "https://api.buffer.com"
-STORE = "https://play.google.com/store/apps/details?id=com.u1games.duello"
+# one link for both stores: the page sends iPhones to the App Store and everyone else to Google Play
+STORE = "https://expertxl.github.io/duello/"
 TR = dt.timezone(dt.timedelta(hours=3))
 
 
