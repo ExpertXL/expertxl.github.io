@@ -80,8 +80,14 @@ mutation($input: CreatePostInput!) {
 }"""
 
 
+VIDEO_ONLY = {"tiktok"}  # TikTok gets the reels only, not the daily image posts
+
+
 def send(channel, text, image_url, due=None, video=None, cover_ms=None):
     service = channel["service"].lower()
+    if service == "tiktok":
+        # TikTok captions have no clickable links either
+        text = text.split("\n\n👉")[0]
     if service == "instagram":
         # links are not clickable in Instagram captions: point to the profile link instead
         text = text.split("\n\n👉")[0]
@@ -139,6 +145,7 @@ def send_stage(out_dir):
     only = [x.strip().lower() for x in os.environ.get("SERVICES", "").split(",") if x.strip()]
     if only:
         chans = [c for c in chans if c["service"].lower() in only]
+    chans = [c for c in chans if c["service"].lower() not in VIDEO_ONLY]
     print("channels:", [(c["service"], c["name"]) for c in chans])
     for c in chans:
         try:
@@ -194,7 +201,7 @@ def plan_send(out_dir):
     if not todo:
         print("nothing new to plan")
         return
-    chans = channels()
+    chans = [c for c in channels() if c["service"].lower() not in VIDEO_ONLY]
     print("channels:", [(c["service"], c["name"]) for c in chans])
     base_url = os.environ["IMAGE_BASE"].rstrip("/")
     failed = 0
@@ -243,7 +250,7 @@ def send_reels():
             k = f"{r['key']}@{service}"
             if k in book:
                 continue
-            text = r["text"] if service == "instagram" else f"{r.get('short') or r['text']}\n\n👉 {STORE}"
+            text = r["text"] if service in ("instagram", "tiktok") else f"{r.get('short') or r['text']}\n\n👉 {STORE}"
             try:
                 print(k, "->", send(c, text, None, due=due, video=f"{base}/{r['file']}.mp4", cover_ms=r.get("cover_ms")))
                 book[k] = r["at"]
