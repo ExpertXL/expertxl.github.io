@@ -83,6 +83,27 @@ mutation($input: CreatePostInput!) {
 VIDEO_ONLY = {"tiktok"}  # TikTok gets the reels only, not the daily image posts
 
 
+# Instagram flagged four posts a day as spam: one image post a day there (the daily challenge),
+# none at all before IG_IMAGES_FROM, so the account can cool down; reels still go out.
+IG_KINDS = {"challenge"}
+IG_IMAGES_FROM = os.environ.get("IG_IMAGES_FROM", "2026-12-10")
+
+
+def instagram_text(text):
+    text = text.split("\n\n👉")[0]
+    keep = [ln for ln in text.split("\n")
+            if not any(w in ln for w in ("📲", "İndirme linki", "profilde", "@duello.game"))]
+    text = "\n".join(keep).strip()
+    while "\n\n\n" in text:
+        text = text.replace("\n\n\n", "\n\n")
+    return text
+
+
+def ig_image_ok(key):
+    """key is '<YYYY-MM-DD>-<kind>'."""
+    return key[:10] >= IG_IMAGES_FROM and key[11:] in IG_KINDS
+
+
 TIKTOK_TAGS = ["#kelimeoyunu", "#bulmaca", "#wordle", "#keşfet"]
 
 
@@ -103,10 +124,9 @@ def send(channel, text, image_url, due=None, video=None, cover_ms=None):
     if service == "tiktok":
         text = tiktok_text(text)
     if service == "instagram":
-        # links are not clickable in Instagram captions: point to the profile link instead
-        text = text.split("\n\n👉")[0]
-        if "profilde" not in text:
-            text += "\n\n📲 İndirme linki profilde: @duello.game"
+        # links are not clickable in Instagram captions, and a store call-to-action that tags
+        # our own handle on every post got the account flagged as spam: the link lives in the bio
+        text = instagram_text(text)
     base = {"text": text, "channelId": channel["id"], "schedulingType": "automatic",
             "assets": [{"image": {"url": image_url, "metadata": {"altText": "Düello kelime oyunu"}}}]}
     if video:
@@ -222,6 +242,8 @@ def plan_send(out_dir):
     for key, post in sorted(todo.items(), key=lambda kv: kv[1]["at"]):
         ok = []
         for c in chans:
+            if c["service"].lower() == "instagram" and not ig_image_ok(key):
+                continue
             try:
                 ok.append(c["service"] + ": " + send(c, post["text"], f"{base_url}/{post['file']}", due=post["at"]))
             except Exception as e:  # noqa: BLE001
