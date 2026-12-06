@@ -83,11 +83,25 @@ mutation($input: CreatePostInput!) {
 VIDEO_ONLY = {"tiktok"}  # TikTok gets the reels only, not the daily image posts
 
 
+TIKTOK_TAGS = ["#kelimeoyunu", "#bulmaca", "#wordle", "#keşfet"]
+
+
+def tiktok_text(text):
+    """TikTok: no store call-to-action (it reads as an ad and is not clickable), native hashtags."""
+    text = text.split("\n\n👉")[0]
+    keep = [ln for ln in text.split("\n")
+            if not any(w in ln for w in ("📲", "Google Play", "App Store", "İndirme linki", "profilde"))]
+    text = "\n".join(keep).strip()
+    while "\n\n\n" in text:
+        text = text.replace("\n\n\n", "\n\n")
+    extra = [t for t in TIKTOK_TAGS if t.lower() not in text.lower()]
+    return (text + " " + " ".join(extra)).strip() if extra else text
+
+
 def send(channel, text, image_url, due=None, video=None, cover_ms=None):
     service = channel["service"].lower()
     if service == "tiktok":
-        # TikTok captions have no clickable links either
-        text = text.split("\n\n👉")[0]
+        text = tiktok_text(text)
     if service == "instagram":
         # links are not clickable in Instagram captions: point to the profile link instead
         text = text.split("\n\n👉")[0]
@@ -250,6 +264,8 @@ def send_reels():
             k = f"{r['key']}@{service}"
             if k in book:
                 continue
+            if service == "tiktok" and r.get("lang") == "en":
+                continue  # the TikTok account is a Türkiye account: Turkish reels only
             text = r["text"] if service in ("instagram", "tiktok") else f"{r.get('short') or r['text']}\n\n👉 {STORE}"
             try:
                 print(k, "->", send(c, text, None, due=due, video=f"{base}/{r['file']}.mp4", cover_ms=r.get("cover_ms")))
