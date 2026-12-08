@@ -16,11 +16,13 @@
             .dl-feat li{display:flex;gap:10px;align-items:flex-start;color:var(--text);font-size:15px}
             .dl-feat i{color:var(--cand);margin-top:3px;width:18px;text-align:center}
             .dl-btns{display:flex;flex-wrap:wrap;gap:12px}
-            .dl-btn{display:inline-flex;align-items:center;gap:12px;background:#0F172A;color:#fff;border-radius:12px;padding:10px 18px;text-decoration:none;min-width:190px;transition:transform .15s,background .15s}
-            .dl-btn:hover{background:#1E293B;transform:translateY(-1px);color:#fff}
-            .dl-btn i{font-size:26px}
-            .dl-btn small{display:block;font-size:11px;opacity:.8;line-height:1.1}
-            .dl-btn b{display:block;font-size:17px;line-height:1.2}
+            .dl-btn{display:inline-flex;align-items:center;gap:12px;color:#fff;border-radius:14px;padding:11px 20px;text-decoration:none;min-width:200px;box-shadow:0 6px 16px rgba(15,23,42,.14);transition:transform .15s,box-shadow .15s,filter .15s}
+            .dl-btn:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(15,23,42,.2);filter:brightness(1.05);color:#fff}
+            .dl-btn.ios{background:linear-gradient(135deg,#1E90FF 0%,#5E5CE6 100%)}
+            .dl-btn.gp{background:linear-gradient(135deg,#01A66F 0%,#0F766E 100%)}
+            .dl-btn i{font-size:28px}
+            .dl-btn small{display:block;font-size:11px;opacity:.9;line-height:1.1;letter-spacing:.2px}
+            .dl-btn b{display:block;font-size:18px;line-height:1.2}
             .dl-qr{text-align:center;color:var(--muted);font-size:13px}
             .dl-qr svg{display:block;margin:0 auto 8px;border:1px solid var(--line);border-radius:12px;padding:8px;background:#fff}
             @media (max-width:760px){.dl-card{grid-template-columns:1fr;padding:20px}.dl-qr{display:none}.dl-btn{flex:1}}
@@ -41,11 +43,11 @@
                     <li><i class="fas fa-user-friends"></i> Arkadaşlarını davet et, rövanş iste</li>
                 </ul>
                 <div class="dl-btns">
-                    <a class="dl-btn" href="https://apps.apple.com/tr/app/id6842832033" target="_blank" rel="noopener">
-                        <i class="fab fa-apple"></i><span><small>İndir</small><b>App Store</b></span>
+                    <a class="dl-btn ios" href="https://apps.apple.com/tr/app/id6842832033" target="_blank" rel="noopener">
+                        <i class="fab fa-apple"></i><span><small>App Store'dan</small><b>İndir</b></span>
                     </a>
-                    <a class="dl-btn" href="https://play.google.com/store/apps/details?id=com.u1games.duello" target="_blank" rel="noopener">
-                        <i class="fab fa-google-play"></i><span><small>Hemen al</small><b>Google Play</b></span>
+                    <a class="dl-btn gp" href="https://play.google.com/store/apps/details?id=com.u1games.duello" target="_blank" rel="noopener">
+                        <i class="fab fa-google-play"></i><span><small>Google Play'den</small><b>İndir</b></span>
                     </a>
                 </div>
             </div>
