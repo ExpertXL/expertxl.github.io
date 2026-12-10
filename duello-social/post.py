@@ -86,7 +86,7 @@ VIDEO_ONLY = {"tiktok"}  # TikTok gets the reels only, not the daily image posts
 # Instagram flagged four posts a day as spam: one image post a day there (the daily challenge),
 # none at all before IG_IMAGES_FROM, so the account can cool down; reels still go out.
 IG_KINDS = {"challenge"}
-IG_IMAGES_FROM = os.environ.get("IG_IMAGES_FROM", "2026-12-10")
+IG_IMAGES_FROM = os.environ.get("IG_IMAGES_FROM", "2027-01-07")  # flagged again on 12-10
 
 
 def instagram_text(text):
