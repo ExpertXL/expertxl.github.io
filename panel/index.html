@@ -398,6 +398,8 @@ function chart(b) {
     return `<div><b style="height:${Math.max(3, (x.n / max) * 100)}%">${x.n ? `<em>${x.n}</em>` : ""}</b><span>${d.getDate()}</span></div>`;
   }).join("")}</div>`;
 }
+const LANGS = { tr: "🇹🇷 Türkçe", en: "🇬🇧 İngilizce", es: "🇪🇸 İspanyolca", pt: "🇧🇷 Portekizce", fr: "🇫🇷 Fransızca", de: "🇩🇪 Almanca", id: "🇮🇩 Endonezce" };
+function langLabel(l) { return l ? (LANGS[l] || esc(l)) : ""; }
 function members(docs) {
   if (!docs.length) return `<div class="empty">Son 14 günde yeni üye yok.</div>`;
   return `<ul class="list">${docs.map((d) => `<li>${av(d.get("nick"), d.get("avatar"))}
@@ -407,6 +409,8 @@ function members(docs) {
       fmt(d.get("botPlayed") || 0) + " bilgisayar",
       d.get("dailyWord") ? "günün kelimesi ✓" : "",
       d.get("gold") != null ? fmt(d.get("gold")) + " altın" : "",
+      langLabel(d.get("lang")),
+      d.get("platform") ? (d.get("platform") === "ios" ? "iPhone" : "Android") + (d.get("appVersion") ? " " + esc(d.get("appVersion")) : "") : "",
     ].filter(Boolean).join(" · ")}</div></div>
     <div class="r">${ago(msOf(d.get("createdAt")))}</div></li>`).join("")}</ul>`;
 }
