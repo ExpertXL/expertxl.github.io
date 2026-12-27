@@ -101,8 +101,12 @@ def render(size, hat=True):
         g = _grad(im.size, [(0xC9, 0xD4, 0xE6), (255, 255, 255), (0x9A, 0xA7, 0xBE)], P(-11, -100), P(11, -100))
         _fill(im, blade, g)
         d = ImageDraw.Draw(im)
-        d.polygon([P(-38, 0), P(38, 0), P(38, 18), P(-38, 18)], fill=GOLD)          # guard (rounded corners are tiny)
-        d.polygon([P(-8.5, 18), P(8.5, 18), P(8.5, 64), P(-8.5, 64)], fill=grip)
+        # guard and grip with round ends, as on the app icon
+        for x0, y0, x1, y1, w, col in ((0, 24, 0, 58, 17, grip), (-29, 9, 29, 9, 18, GOLD)):
+            d.line([P(x0, y0), P(x1, y1)], fill=col, width=int(w * k))
+            for e in (P(x0, y0), P(x1, y1)):
+                q = w * k / 2
+                d.ellipse([e[0] - q, e[1] - q, e[0] + q, e[1] + q], fill=col)
         cx, cy = P(0, 72)
         rr = 13 * k
         d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=GOLD)
