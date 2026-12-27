@@ -97,8 +97,8 @@ def background():
 
 
 def header(im, d):
-    em = Image.open(os.path.join(HERE, "emblem.png")).convert("RGBA").resize((170, 170), Image.LANCZOS)
-    im.paste(em, (W // 2 - 85, 26), em)
+    em = Image.open(os.path.join(HERE, "emblem.png")).convert("RGBA").resize((166, 166), Image.LANCZOS)
+    im.paste(em, (W // 2 - 83, 6), em)
     t = "DÜELLO"
     f = font("baloo2_extrabold.ttf", 66)
     d.text((W / 2, 205), t, font=f, fill=CREAM, anchor="mm")
