@@ -44,6 +44,19 @@
     aside#side.open { transform: none; box-shadow: 0 0 0 100vmax rgba(0,0,0,.5); }
     #menu { display: inline-grid; place-items: center; }
   }
+  #tabs { display: none; }
+  @media (max-width: 820px) {
+    #app:not(.hidden) #tabs { display: flex; }
+    main { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
+    /* whole lines on a phone: the version is at the end of them */
+    .list .s, .list .t { white-space: normal !important; overflow-wrap: anywhere; }
+    .list li { align-items: flex-start !important; }
+  }
+  li[data-u] { cursor: pointer; }
+  .find { display: flex; gap: 8px; margin-bottom: 12px; }
+  .find input { flex: 1; min-width: 0; background: var(--card); border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 16px; padding: 11px 13px; border-radius: 14px; outline: none; }
+  .find button { border: 0; border-radius: 14px; background: var(--duel); color: #fff; font: inherit; font-weight: 700; padding: 0 16px; }
+  .verdict { background: var(--card2); border-radius: 16px; padding: 13px 14px; margin-bottom: 12px; font-size: 15px; line-height: 1.45; }
   .ticket { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
   .ticket .top { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
   .ticket .meta { color: var(--faint); font-size: 12px; margin: 3px 0 8px; }
@@ -191,6 +204,7 @@
     </header>
     <main id="view"></main>
   </div>
+  <nav class="tabs" id="tabs"></nav>
 </div>
 
 <script type="module">
@@ -285,7 +299,7 @@ async function playerStats(col) {
     safe(getDocs(query(c, where("createdAt", ">=", ts(dayStart(t - 13 * 86400000))), orderBy("createdAt", "desc"), limit(1000)))),
   ]);
   const docs = recent ? recent.docs : [];
-  return { total, online, dau, today, week, chart: perDay(docs, "createdAt"), newest: docs.slice(0, 12),
+  return { total, online, dau, today, week, chart: perDay(docs, "createdAt"), newest: docs.slice(0, 30),
     newest7: docs.filter((x) => (msOf(x.get("createdAt")) || 0) > now() - 7 * 864e5) };
 }
 
@@ -412,7 +426,7 @@ const LANGS = { tr: "🇹🇷 Türkçe", en: "🇬🇧 İngilizce", es: "🇪�
 function langLabel(l) { return l ? (LANGS[l] || esc(l)) : ""; }
 function members(docs) {
   if (!docs.length) return `<div class="empty">Son 14 günde yeni üye yok.</div>`;
-  return `<ul class="list">${docs.map((d) => `<li>${av(d.get("nick"), d.get("avatar"))}
+  return `<ul class="list">${docs.map((d) => `<li data-u="${esc(d.id)}">${av(d.get("nick"), d.get("avatar"))}
     <div class="main"><div class="t">${esc(d.get("nick") || "(adsız)")}</div>
     <div class="s">${[
       fmt(d.get("played") || 0) + " gerçek düello",
@@ -459,7 +473,7 @@ function gameList(docs, right, empty) {
 }
 function userList(docs, sub, right, empty) {
   if (!docs.length) return `<div class="empty">${empty}</div>`;
-  return `<ul class="list">${docs.map((u) => `<li>${av(u.get("nick"), u.get("avatar"))}
+  return `<ul class="list">${docs.map((u) => `<li data-u="${esc(u.id)}">${av(u.get("nick"), u.get("avatar"))}
     <div class="main"><div class="t">${esc(u.get("nick") || "(adsız)")}</div><div class="s">${sub(u)}</div></div>
     <div class="r">${right(u)}</div></li>`).join("")}</ul>`;
 }
@@ -480,7 +494,8 @@ function duelSub(d, keys) {
       <div class="card"><h2>Şu an uygulamada <span>${fmt(liveUsers.length)} kişi · kendiliğinden yenilenir</span></h2>${userList(users,
         (u) => `${fmt(u.get("played") || 0)} gerçek · ${fmt(u.get("botPlayed") || 0)} bilgisayar · ${fmt(u.get("gold"))} altın`,
         (u) => { const [l, c] = DOING[u.get("doing") || "home"] || DOING.home; return `<span class="tag" style="background:${c}22;color:${c}">${l}</span>`; },
-        "Şu an uygulamada kimse yok. (1.4.1 öncesi sürümler oyun ekranındayken görünmez.)")}</div>`;
+        "Şu an uygulamada kimse yok. (1.4.1 öncesi sürümler oyun ekranındayken görünmez.)")}</div>
+      <div class="card"><h2>Rakip bekleyenler <span>${fmt(d.timedOpen.length)}</span></h2><div class="hint">Uygulamadan çıkmış olsalar da oyunları açık; rakip arayan biri bunlarla eşleşir.</div>${gameList(d.timedOpen, (g) => ((g.get("turnSec") || g.get("later")) / 3600) + " saatlik<br>" + ago(msOf(g.get("createdAt"))), "Şu an bekleyen oyun yok.")}</div>`;
   } else if (dtab === "duel") {
     body = `<div class="grid">${tile(d.live.length, "Şu an süren gerçek düello")}${tile(d.startedToday, "Bugün başlayan düello", "iki oyunculu, süreli dahil")}${tile(d.waitingNow, "Şu an rakip arayan")}</div>
       <div class="card"><h2>Süren gerçek düellolar</h2>${gameList(d.live, (g) => ago(msOf(g.get("startedAt")) || msOf(g.get("createdAt"))), "Şu an süren gerçek düello yok.")}</div>
@@ -602,10 +617,62 @@ const PAGES = [
 
 function pageLive(d) { return hero(APPS.duel, liveUsers.length || d.online, d.dau) + duelSub(d, ["live"]); }
 function pageGames(d) { return duelSub(d, ["duel", "timed", "date", "bot", "daily"]); }
+// ---------------------------------------------------------------- one player: who, which version, what they played
+let member = null, found = null;
+async function openMember(uid) {
+  member = { uid, loading: true }; show(); window.scrollTo(0, 0);
+  const [u, g] = await Promise.all([safe(getDoc(doc(db, "duel_users", uid))), safe(getDocs(query(collection(db, "duels"), where("players", "array-contains", uid), limit(300))))]);
+  if (member?.uid !== uid) return;
+  member = { uid, u, games: (g?.docs || []).sort((a, b) => (msOf(b.get("createdAt")) || 0) - (msOf(a.get("createdAt")) || 0)) };
+  show();
+}
+async function findMember(text) {
+  const q = text.trim().toLocaleLowerCase("tr").replace(/\s+/g, "");
+  if (!q) { found = null; show(); return; }
+  const c = collection(db, "duel_users");
+  const r = await safe(getDocs(query(c, where("nickLower", ">=", q), where("nickLower", "<", q + "\uf8ff"), limit(20))));
+  const near = (cache.duel?.newest7 || []).filter((x) => String(x.get("nick") || "").toLocaleLowerCase("tr").replace(/\s+/g, "").includes(q));
+  found = { q: text.trim(), docs: [...new Map([...(r?.docs || []), ...near].map((x) => [x.id, x])).values()] };
+  if (found.docs.length === 1) openMember(found.docs[0].id); else show();
+}
+function gameState(g, uid) {
+  const me = (g.get("players") || []).indexOf(uid), st = g.get("status"), timed = g.get("turnSec") > 0;
+  if (st === "open") return now() - (msOf(g.get("waitAt")) || 0) < 40000 && g.get("kind") !== "timed" ? "şu an rakip arıyor" : timed || g.get("later") > 0 ? "rakip bekliyor" : "arama yarım kalmış";
+  if (st === "invited" || st === "dateinvite") return me === 0 ? "davet gönderdi, cevap yok" : "davet aldı, cevaplamadı";
+  if (st === "date" || st === "dateopen") return "randevu";
+  if (st === "active") { const l = last2(g) || 0; return (timed ? l + g.get("turnSec") * 1000 : l + 180000) < now() ? "yarım kaldı" : (g.get("turn") === me ? "sıra onda" : "sıra rakipte"); }
+  if (g.get("draw")) return "berabere"; return g.get("winner") === me ? "kazandı" : "kaybetti";
+}
+function pageMember() {
+  const back = `<button class="btn" id="back" style="margin:0 0 12px">← Üyeler</button>`;
+  if (member.loading) return back + `<div class="card"><div class="empty">Yükleniyor…</div></div>`;
+  const u = member.u;
+  if (!u?.exists()) return back + `<div class="card"><div class="empty">Bu oyuncunun hesabı bulunamadı; silinmiş olabilir.</div></div>`;
+  const v = u.get("appVersion") || "", seen = msOf(u.get("lastSeen")) || 0, live = now() - seen < 2 * 60000;
+  const games = member.games, waiting = games.filter((g) => g.get("status") === "open"), two = games.filter((g) => (g.get("players") || []).length === 2);
+  const num = v.split(".").map(Number), isNew = num[0] > 1 || (num[0] === 1 && num[1] >= 9);
+  const says = waiting.length ? "⏳ <b>Rakip bekliyor.</b> Biri rakip arayınca onunla eşleşecek."
+    : two.length ? `⚔️ <b>${fmt(two.length)} gerçek oyunu var.</b> Şu an bekleyen araması yok.`
+    : `🔍 <b>Açık rakip araması yok, gerçek rakiple oyunu da yok.</b> ${(u.get("botPlayed") || 0) ? "Yalnızca bilgisayara karşı oynamış. " : "Henüz hiç oynamamış. "}${v && !isNew ? "Sürümü eski (" + esc(v) + "): bu sürümde çıkınca arama silinir, kayıt kalmaz." : ""}`;
+  const line = (k, x) => `<li><div class="main"><div class="s">${k}</div><div class="t">${x}</div></div></li>`;
+  return back + `<div class="card"><ul class="list"><li>${av(u.get("nick"), u.get("avatar"))}<div class="main"><div class="t" style="font-size:19px">${esc(u.get("nick"))}</div>
+      <div class="s">${live ? "🟢 şu an uygulamada: " + (DOING[u.get("doing") || "home"] || DOING.home)[0] : "son görülme " + ago(seen)}</div></div></li></ul></div>
+    <div class="verdict">${says}</div>
+    <div class="grid">${tile(u.get("gold"), "Altın")}${tile(u.get("botPlayed") || 0, "Bilgisayar oyunu")}${tile(two.length, "Gerçek oyun")}</div>
+    <div class="card"><h2>Bilgiler</h2><ul class="list">
+      ${line("Telefon ve sürüm", (u.get("platform") === "ios" ? "iPhone" : u.get("platform") === "android" ? "Android" : "bilinmiyor") + (v ? " · " + esc(v) + (isNew ? " (yeni)" : " (eski)") : ""))}
+      ${line("Kayıt", ago(msOf(u.get("createdAt"))))}
+      ${line("Dil", langLabel(u.get("lang")) || "bilinmiyor")}
+      ${line("Bildirim", u.get("push")?.t ? "açık, anında gider" : isNew ? "kapalı ya da izin verilmemiş" : "bu sürümde anında bildirim yok")}</ul></div>
+    <div class="card"><h2>Oyunları <span>${fmt(games.length)}</span></h2>${gameList(games.slice(0, 30), (g) => gameState(g, member.uid) + "<br>" + ago(msOf(g.get("createdAt"))), "Henüz rakipli oyunu yok.")}</div>`;
+}
 function pageMembers(d) {
-  return `<div class="grid">${tile(d.today, "Bugün yeni üye", fmt(d.week) + " son 7 günde")}${tile(d.total, "Toplam üye")}</div>
+  if (member) return pageMember();
+  const find = `<form class="find" id="findForm"><input id="find" placeholder="Oyuncu ara (takma ad)" autocapitalize="off" autocomplete="off" value="${esc(found?.q || "")}"><button>Ara</button></form>
+    ${found ? `<div class="card"><h2>Bulunanlar <span>${fmt(found.docs.length)}</span></h2>${found.docs.length ? members(found.docs) : `<div class="empty">Bu adla oyuncu bulunamadı.</div>`}</div>` : ""}`;
+  return find + `<div class="grid">${tile(d.today, "Bugün yeni üye", fmt(d.week) + " son 7 günde")}${tile(d.total, "Toplam üye")}</div>
   <div class="card" style="--accent:${APPS.duel.color}"><h2>Yeni üyeler <span>son 14 gün</span></h2>${chart(d.chart)}</div>
-  <div class="card"><h2>Son katılanlar</h2>${members(d.newest)}</div>
+  <div class="card"><h2>Son katılanlar <span>ayrıntı için dokunun</span></h2>${members(d.newest)}</div>
   <div class="card"><h2>Sosyal medya paylaşımları <span>bugün ${fmt(d.sharesToday)} · davetle gelen ${fmt(d.invited)}</span></h2>${d.shares.length ? `<ul class="list">${d.shares.map((x) => `<li>
       <div class="av" style="background:#5aa9ff">↗</div>
       <div class="main"><div class="t">${esc(x.get("nick") || "Oyuncu")}</div><div class="s"><a href="${esc(x.get("url"))}" target="_blank" rel="noopener" style="color:var(--muted)">${esc(String(x.get("url")).replace(/^https?:\/\/(www\.)?/, ""))}</a></div></div>
@@ -871,11 +938,18 @@ function drawSide() {
     const n = p.n ? p.n(d) : 0;
     return `<button class="${p.id === page ? "on" : ""}" data-p="${p.id}"><span class="ic">${p.icon}</span>${p.label}${n ? `<span class="n${p.hot ? " hot" : ""}">${fmt(n)}</span>` : ""}</button>`;
   })()).join("");
-  $("side").querySelectorAll("button").forEach((b) => b.onclick = () => { page = b.dataset.p; localStorage.setItem("page", page); $("side").classList.remove("open"); show(); window.scrollTo(0, 0); });
+  $("side").querySelectorAll("button").forEach((b) => b.onclick = () => go(b.dataset.p));
 }
 
+const BAR = [["live", "🟢", "Canlı"], ["games", "⚔️", "Oyunlar"], ["members", "👥", "Üyeler"], ["health", "🩺", "Sağlık"], ["", "☰", "Hepsi"]];
+function go(id) { page = id; member = null; localStorage.setItem("page", page); $("side").classList.remove("open"); show(); window.scrollTo(0, 0); }
+function drawTabs() {
+  $("tabs").innerHTML = BAR.map(([id, ic, l]) => `<button data-b="${id}" class="${id && id === page ? "on" : ""}" style="--c:var(--duel)"><span class="dot">${ic}</span>${l}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach((b) => b.onclick = (e) => { e.stopPropagation(); if (b.dataset.b) go(b.dataset.b); else $("side").classList.toggle("open"); });
+}
 function show() {
-  drawSide();
+  drawSide(); drawTabs();
+  const typing = document.activeElement?.id === "find" ? $("find").value : null;
   const p = PAGES.find((x) => x.id === page) || PAGES[0];
   tab = page === "kel" ? "kel" : page === "home" ? "home" : "duel";
   const stamp = cache.at ? "Güncellendi: " + new Date(cache.at).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "Yükleniyor…";
@@ -902,6 +976,10 @@ function show() {
   $("view").querySelectorAll("[data-reply]").forEach((b) => b.onclick = () => ticketAct(b.dataset.reply, "reply"));
   $("view").querySelectorAll("[data-close]").forEach((b) => b.onclick = () => ticketAct(b.dataset.close, "close"));
   $("view").querySelectorAll("[data-reopen]").forEach((b) => b.onclick = () => ticketAct(b.dataset.reopen, "open"));
+  if (page !== "kel") $("view").querySelectorAll("li[data-u]").forEach((b) => b.onclick = () => { page = "members"; localStorage.setItem("page", page); openMember(b.dataset.u); });
+  if ($("back")) $("back").onclick = () => { member = null; show(); };
+  if ($("findForm")) $("findForm").onsubmit = (e) => { e.preventDefault(); const v = $("find").value; $("find").blur(); findMember(v); };
+  if (typing != null && $("find")) { $("find").value = typing; $("find").focus(); }
   $("out2").onclick = (e) => { e.preventDefault(); signOut(auth); };
 }
 $("menu").onclick = () => $("side").classList.toggle("open");
@@ -918,6 +996,18 @@ async function refresh() {
 $("refresh").onclick = refresh;
 setInterval(() => { if (!document.hidden && !$("app").classList.contains("hidden")) refresh(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && cache.at && now() - cache.at > 30000) refresh(); });
+
+// a panel kept open on a phone's home screen would stay on its old version for days
+const BUILD = "2027-01-02-b";
+async function checkBuild() {
+  try {
+    const t = await (await fetch("index.html?t=" + now(), { cache: "no-store" })).text();
+    const b = (t.match(/const BUILD = "([^"]+)"/) || [])[1];
+    if (b && b !== BUILD && sessionStorage.getItem("built") !== b) { sessionStorage.setItem("built", b); location.replace("?v=" + b); }
+  } catch (e) { /* offline */ }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBuild(); });
+setInterval(() => { if (!document.hidden) checkBuild(); }, 10 * 60000);
 
 // ---------------------------------------------------------------- sign-in
 function screen(id) { for (const s of ["login", "verify", "app"]) $(s).classList.toggle("hidden", s !== id); }
